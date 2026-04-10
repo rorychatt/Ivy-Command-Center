@@ -5,7 +5,7 @@ using IvyCommandCenter.Models;
 
 namespace IvyCommandCenter.Services;
 
-public class KeyVaultService
+public class KeyVaultService : IKeyVaultService
 {
     private static readonly string VaultDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),

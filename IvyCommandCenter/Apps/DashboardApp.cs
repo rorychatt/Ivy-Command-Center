@@ -8,7 +8,7 @@ public class DashboardApp : ViewBase
 {
     public override object? Build()
     {
-        var vault = UseService<KeyVaultService>();
+        var vault = UseService<IKeyVaultService>();
 
         var masterKeys = vault.GetMasterKeys();
         var scopedKeys = vault.GetScopedKeys();
