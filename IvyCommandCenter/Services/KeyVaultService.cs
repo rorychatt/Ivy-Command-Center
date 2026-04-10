@@ -1,22 +1,20 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using IvyCommandCenter.Models;
+using Microsoft.Extensions.Options;
 
 namespace IvyCommandCenter.Services;
 
-public class KeyVaultService
+public class KeyVaultService : IKeyVaultService
 {
-    private static readonly string VaultDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        ".ivy-command-center");
-
-    private static readonly string VaultPath = Path.Combine(VaultDir, "vault.json");
-
+    private readonly string _vaultDir;
+    private readonly string _vaultPath;
     private VaultData _data;
 
-    public KeyVaultService()
+    public KeyVaultService(IOptions<KeyVaultOptions> options)
     {
+        _vaultDir = options.Value.VaultDirectory;
+        _vaultPath = Path.Combine(_vaultDir, "vault.json");
         _data = Load();
     }
 
@@ -119,18 +117,18 @@ public class KeyVaultService
 
     private VaultData Load()
     {
-        if (!File.Exists(VaultPath))
+        if (!File.Exists(_vaultPath))
             return new VaultData();
 
-        var json = File.ReadAllText(VaultPath);
+        var json = File.ReadAllText(_vaultPath);
         return JsonSerializer.Deserialize<VaultData>(json) ?? new VaultData();
     }
 
     private void Save()
     {
-        Directory.CreateDirectory(VaultDir);
+        Directory.CreateDirectory(_vaultDir);
         var json = JsonSerializer.Serialize(_data, new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(VaultPath, json);
+        File.WriteAllText(_vaultPath, json);
     }
 
     private class VaultData

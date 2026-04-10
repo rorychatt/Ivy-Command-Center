@@ -24,7 +24,7 @@ public class KeyVaultApp : ViewBase
 {
     public override object? Build()
     {
-        var vault = UseService<KeyVaultService>();
+        var vault = UseService<IKeyVaultService>();
         var client = UseService<IClientProvider>();
         var refreshToken = UseRefreshToken();
 
