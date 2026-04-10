@@ -7,17 +7,23 @@ namespace IvyCommandCenter.Services;
 
 public class KeyVaultService
 {
-    private static readonly string VaultDir = Path.Combine(
+    private static readonly string DefaultVaultDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         ".ivy-command-center");
 
-    private static readonly string VaultPath = Path.Combine(VaultDir, "vault.json");
+    private readonly string _vaultDir;
+    private readonly string _vaultPath;
 
     private VaultData _data;
 
-    public KeyVaultService()
+    public KeyVaultService() : this(null) { }
+
+    public KeyVaultService(string? vaultDir)
     {
+        _vaultDir = vaultDir ?? DefaultVaultDir;
+        _vaultPath = Path.Combine(_vaultDir, "vault.json");
         _data = Load();
+        SeedDefaults();
     }
 
     public List<MasterKey> GetMasterKeys() => _data.MasterKeys;
@@ -119,18 +125,111 @@ public class KeyVaultService
 
     private VaultData Load()
     {
-        if (!File.Exists(VaultPath))
+        if (!File.Exists(_vaultPath))
             return new VaultData();
 
-        var json = File.ReadAllText(VaultPath);
+        var json = File.ReadAllText(_vaultPath);
         return JsonSerializer.Deserialize<VaultData>(json) ?? new VaultData();
     }
 
     private void Save()
     {
-        Directory.CreateDirectory(VaultDir);
+        Directory.CreateDirectory(_vaultDir);
         var json = JsonSerializer.Serialize(_data, new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(VaultPath, json);
+        File.WriteAllText(_vaultPath, json);
+    }
+
+    // --- User CRUD ---
+
+    public List<User> GetUsers() => _data.Users;
+
+    public User? GetUser(string id) => _data.Users.FirstOrDefault(u => u.Id == id);
+
+    public void AddUser(User user)
+    {
+        _data.Users.Add(user);
+        Save();
+    }
+
+    public void UpdateUser(User user)
+    {
+        var index = _data.Users.FindIndex(u => u.Id == user.Id);
+        if (index >= 0)
+        {
+            _data.Users[index] = user;
+            Save();
+        }
+    }
+
+    public void DeleteUser(string id)
+    {
+        _data.Users.RemoveAll(u => u.Id == id);
+        Save();
+    }
+
+    // --- Role CRUD ---
+
+    public List<Role> GetRoles() => _data.Roles;
+
+    public Role? GetRole(string id) => _data.Roles.FirstOrDefault(r => r.Id == id);
+
+    public Role? GetRoleByName(string name) => _data.Roles.FirstOrDefault(r => r.Name == name);
+
+    public void AddRole(Role role)
+    {
+        _data.Roles.Add(role);
+        Save();
+    }
+
+    public void UpdateRole(Role role)
+    {
+        var index = _data.Roles.FindIndex(r => r.Id == role.Id);
+        if (index >= 0)
+        {
+            _data.Roles[index] = role;
+            Save();
+        }
+    }
+
+    public void DeleteRole(string id)
+    {
+        var role = _data.Roles.FirstOrDefault(r => r.Id == id);
+        if (role is null) return;
+
+        // Cascade: remove role name from all users
+        foreach (var user in _data.Users)
+        {
+            user.RoleNames.Remove(role.Name);
+        }
+
+        _data.Roles.RemoveAll(r => r.Id == id);
+        Save();
+    }
+
+    private void SeedDefaults()
+    {
+        if (_data.Roles.Count == 0)
+        {
+            _data.Roles.Add(new Role
+            {
+                Name = "Admin",
+                Description = "Full access to all resources",
+                Permissions = [new RolePermission { ResourceId = "*", Actions = AllowedActions.All }],
+                IsBuiltIn = true
+            });
+        }
+
+        if (_data.Users.Count == 0)
+        {
+            _data.Users.Add(new User
+            {
+                Username = "admin",
+                DisplayName = "Administrator",
+                RoleNames = ["Admin"]
+            });
+        }
+
+        Save();
     }
 
     private class VaultData
@@ -138,5 +237,7 @@ public class KeyVaultService
         public List<MasterKey> MasterKeys { get; set; } = [];
         public List<Resource> Resources { get; set; } = [];
         public List<ScopedKey> ScopedKeys { get; set; } = [];
+        public List<User> Users { get; set; } = [];
+        public List<Role> Roles { get; set; } = [];
     }
 }
