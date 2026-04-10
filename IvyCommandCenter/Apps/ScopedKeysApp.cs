@@ -8,9 +8,6 @@ namespace IvyCommandCenter.Apps;
 public class ScopedKeyForm
 {
     [Required]
-    public string MasterKeyId { get; set; } = "";
-
-    [Required]
     public string Label { get; set; } = "";
 
     public DateTime? ExpiresAt { get; set; }
@@ -113,39 +110,35 @@ public class CreateScopedKeyDialog(
     public override object? Build()
     {
         var form = UseState(() => new ScopedKeyForm());
-        var selectedResources = UseState<HashSet<string>>(() => []);
+        var selectedMasterKeyId = UseState("");
+        var selectedResources = UseState<string[]>([]);
         var selectedActions = UseState(AllowedActions.Read);
 
         var masterKeys = vault.GetMasterKeys();
-        var availableResources = form.Value.MasterKeyId is { Length: > 0 }
-            ? vault.GetResources(form.Value.MasterKeyId)
+        var masterKeyOptions = masterKeys
+            .Select(k => new Option<string>($"{k.Name} ({k.Provider})", k.Id))
+            .ToArray();
+
+        var availableResources = selectedMasterKeyId.Value is { Length: > 0 }
+            ? vault.GetResources(selectedMasterKeyId.Value)
             : [];
 
+        var resourceOptions = availableResources
+            .Select(r => new Option<string>($"{r.Name} ({r.Kind} - {r.Path})", r.Id))
+            .ToArray();
+
         return Layout.Vertical(
-            form.Value.ToForm()
-                .Label(f => f.MasterKeyId, "Master Key ID")
-                .Description(f => f.MasterKeyId, string.Join(", ", masterKeys.Select(k => $"{k.Id} ({k.Name})"))),
+            form.Value.ToForm(),
+
+            selectedMasterKeyId.ToSelectInput(masterKeyOptions)
+                .Placeholder("Select a master key...")
+                .WithField().Label("Master Key"),
 
             availableResources.Count > 0
                 ? Layout.Vertical(
-                    Text.H3("Select Resources"),
-                    Layout.Vertical(
-                        availableResources.Select(r =>
-                        {
-                            var isSelected = selectedResources.Value.Contains(r.Id);
-                            return (object)new Button(
-                                $"{(isSelected ? "[x]" : "[ ]")} {r.Name} ({r.Kind} - {r.Path})",
-                                onClick: _ =>
-                                {
-                                    var newSet = new HashSet<string>(selectedResources.Value);
-                                    if (isSelected) newSet.Remove(r.Id);
-                                    else newSet.Add(r.Id);
-                                    selectedResources.Set(newSet);
-                                }
-                            ).Variant(isSelected ? ButtonVariant.Secondary : ButtonVariant.Outline)
-                                .Width(Size.Full());
-                        })
-                    ).Gap(1),
+                    selectedResources.ToSelectInput(resourceOptions)
+                        .Variant(SelectInputVariant.List)
+                        .WithField().Label("Resources"),
                     Text.H3("Allowed Actions"),
                     Layout.Horizontal(
                         Enum.GetValues<AllowedActions>()
@@ -166,12 +159,12 @@ public class CreateScopedKeyDialog(
 
             new Button("Create Scoped Key", onClick: _ =>
             {
-                if (string.IsNullOrWhiteSpace(form.Value.MasterKeyId) || string.IsNullOrWhiteSpace(form.Value.Label))
+                if (string.IsNullOrWhiteSpace(selectedMasterKeyId.Value) || string.IsNullOrWhiteSpace(form.Value.Label))
                 {
                     client.Toast("Please fill in all required fields.", "Error");
                     return;
                 }
-                if (selectedResources.Value.Count == 0)
+                if (selectedResources.Value.Length == 0)
                 {
                     client.Toast("Please select at least one resource.", "Error");
                     return;
@@ -182,7 +175,7 @@ public class CreateScopedKeyDialog(
                     .ToList();
 
                 scopedKeyService.CreateScopedKey(
-                    form.Value.MasterKeyId,
+                    selectedMasterKeyId.Value,
                     form.Value.Label,
                     permissions,
                     form.Value.ExpiresAt);
