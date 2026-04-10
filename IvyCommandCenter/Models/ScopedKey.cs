@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace IvyCommandCenter.Models;
 
@@ -12,7 +13,10 @@ public class ScopedKey
     [Required]
     public string Label { get; set; } = "";
 
+    [JsonIgnore]
     public string Token { get; set; } = "";
+
+    public string EncryptedToken { get; set; } = "";
 
     public List<Permission> Permissions { get; set; } = [];
 

@@ -25,6 +25,8 @@ public class MasterKey
     [JsonIgnore]
     public string Value { get; set; } = "";
 
+    public string EncryptedValue { get; set; } = "";
+
     public string MaskedValue => Value.Length > 4
         ? new string('*', Value.Length - 4) + Value[^4..]
         : new string('*', Value.Length);
