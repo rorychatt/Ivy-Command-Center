@@ -115,11 +115,19 @@ public class CreateScopedKeyDialog(
         var form = UseState(() => new ScopedKeyForm());
         var selectedResources = UseState<HashSet<string>>(() => []);
         var selectedActions = UseState(AllowedActions.Read);
+        var prevMasterKeyId = UseRef<string>();
 
         var masterKeys = vault.GetMasterKeys();
         var availableResources = form.Value.MasterKeyId is { Length: > 0 }
             ? vault.GetResources(form.Value.MasterKeyId)
             : [];
+
+        if (prevMasterKeyId.Value != form.Value.MasterKeyId)
+        {
+            prevMasterKeyId.Value = form.Value.MasterKeyId;
+            selectedResources.Set([]);
+            selectedActions.Set(AllowedActions.Read);
+        }
 
         return Layout.Vertical(
             form.Value.ToForm()
