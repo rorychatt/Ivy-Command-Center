@@ -4,7 +4,7 @@ obj/
 *.user
 *.suo
 *.cache
-*.vs/
+.vs/
 
 ## NuGet
 *.nupkg
@@ -33,3 +33,20 @@ bld/
 [Tt]est[Rr]esult*/
 [Bb]uild[Ll]og.*
 TestResult.xml
+
+## Publish output
+publish/
+
+## Test coverage
+coverage/
+*.opencover.xml
+
+## MSBuild
+*.log
+*.trx
+
+## JetBrains Rider
+*.DotSettings.user
+
+## NuGet (legacy)
+project.lock.json
