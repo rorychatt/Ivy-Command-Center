@@ -2,7 +2,7 @@ using IvyCommandCenter.Models;
 
 namespace IvyCommandCenter.Services;
 
-public class PermissionService(KeyVaultService vault)
+public class PermissionService(IKeyVaultService vault)
 {
     public List<Resource> GetAvailableResources(string masterKeyId)
     {

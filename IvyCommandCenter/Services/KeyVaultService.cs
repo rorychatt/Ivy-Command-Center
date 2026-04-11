@@ -3,13 +3,13 @@ using IvyCommandCenter.Models;
 
 namespace IvyCommandCenter.Services;
 
-public class KeyVaultService
+public class KeyVaultService : IKeyVaultService
 {
     private readonly IVaultStore _store;
-    private readonly EncryptionService _encryption;
+    private readonly IEncryptionService _encryption;
     private VaultData _data;
 
-    public KeyVaultService(IVaultStore store, EncryptionService encryption)
+    public KeyVaultService(IVaultStore store, IEncryptionService encryption)
     {
         _store = store;
         _encryption = encryption;
@@ -17,7 +17,7 @@ public class KeyVaultService
         SeedDefaults();
     }
 
-    internal KeyVaultService(EncryptionService encryption, string vaultDir, string vaultPath)
+    internal KeyVaultService(IEncryptionService encryption, string vaultDir, string vaultPath)
         : this(new JsonFileVaultStore(encryption, vaultDir, vaultPath), encryption)
     {
     }
@@ -115,20 +115,7 @@ public class KeyVaultService
 
     public void RotateEncryptionKey()
     {
-        var oldKey = _encryption.RotateKey();
-
-        foreach (var mk in _data.MasterKeys)
-        {
-            if (!string.IsNullOrEmpty(mk.EncryptedValue))
-                mk.EncryptedValue = _encryption.ReEncrypt(mk.EncryptedValue, oldKey);
-        }
-
-        foreach (var sk in _data.ScopedKeys)
-        {
-            if (!string.IsNullOrEmpty(sk.EncryptedToken))
-                sk.EncryptedToken = _encryption.ReEncrypt(sk.EncryptedToken, oldKey);
-        }
-
+        _store.RotateEncryptionKey();
         Save();
     }
 

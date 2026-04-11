@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
 
-namespace IvyCommandCenter.Tests;
+namespace Ivy.CommandCenter.Tests;
 
 public class UserServiceTests : IDisposable
 {
@@ -168,5 +168,119 @@ public class UserServiceTests : IDisposable
             _userService.DeleteUser(admin.Id));
 
         Assert.Contains("last user with Admin role", ex.Message);
+    }
+
+    [Fact]
+    public void DeactivateUser_RevokesCreatedScopedKeys()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        var masterKey = new MasterKey { Name = "TestKey", Provider = "Test", Value = "val" };
+        _vault.AddMasterKey(masterKey);
+
+        var key1 = new ScopedKey
+        {
+            MasterKeyId = masterKey.Id,
+            Label = "Key1",
+            CreatedByUserId = user.Id,
+            Permissions = [new Permission { ResourceId = "res1", AllowedActions = AllowedActions.Read }]
+        };
+        var key2 = new ScopedKey
+        {
+            MasterKeyId = masterKey.Id,
+            Label = "Key2",
+            CreatedByUserId = user.Id,
+            Permissions = [new Permission { ResourceId = "res2", AllowedActions = AllowedActions.Write }]
+        };
+        _vault.AddScopedKey(key1);
+        _vault.AddScopedKey(key2);
+
+        _userService.DeactivateUser(user.Id);
+
+        var updatedKey1 = _vault.GetScopedKey(key1.Id)!;
+        var updatedKey2 = _vault.GetScopedKey(key2.Id)!;
+        Assert.True(updatedKey1.IsRevoked);
+        Assert.True(updatedKey2.IsRevoked);
+    }
+
+    [Fact]
+    public void DeactivateUser_DoesNotRevokeOtherUsersKeys()
+    {
+        var user1 = _userService.CreateUser("user1", null, null, ["Admin"]);
+        var user2 = _userService.CreateUser("user2", null, null, ["Admin"]);
+
+        var masterKey = new MasterKey { Name = "TestKey", Provider = "Test", Value = "val" };
+        _vault.AddMasterKey(masterKey);
+
+        var key1 = new ScopedKey
+        {
+            MasterKeyId = masterKey.Id,
+            Label = "User1Key",
+            CreatedByUserId = user1.Id,
+            Permissions = [new Permission { ResourceId = "res1", AllowedActions = AllowedActions.Read }]
+        };
+        var key2 = new ScopedKey
+        {
+            MasterKeyId = masterKey.Id,
+            Label = "User2Key",
+            CreatedByUserId = user2.Id,
+            Permissions = [new Permission { ResourceId = "res1", AllowedActions = AllowedActions.Read }]
+        };
+        _vault.AddScopedKey(key1);
+        _vault.AddScopedKey(key2);
+
+        _userService.DeactivateUser(user1.Id);
+
+        var updatedKey1 = _vault.GetScopedKey(key1.Id)!;
+        var updatedKey2 = _vault.GetScopedKey(key2.Id)!;
+        Assert.True(updatedKey1.IsRevoked);
+        Assert.False(updatedKey2.IsRevoked);
+    }
+
+    [Fact]
+    public void DeactivateUser_SetsIsActiveFalse()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        _userService.DeactivateUser(user.Id);
+
+        var updated = _vault.GetUser(user.Id)!;
+        Assert.False(updated.IsActive);
+    }
+
+    [Fact]
+    public void ReactivateUser_DoesNotUnrevokeKeys()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        var masterKey = new MasterKey { Name = "TestKey", Provider = "Test", Value = "val" };
+        _vault.AddMasterKey(masterKey);
+
+        var key = new ScopedKey
+        {
+            MasterKeyId = masterKey.Id,
+            Label = "Key1",
+            CreatedByUserId = user.Id,
+            Permissions = [new Permission { ResourceId = "res1", AllowedActions = AllowedActions.Read }]
+        };
+        _vault.AddScopedKey(key);
+
+        _userService.DeactivateUser(user.Id);
+        _userService.ReactivateUser(user.Id);
+
+        var updated = _vault.GetUser(user.Id)!;
+        Assert.True(updated.IsActive);
+
+        var updatedKey = _vault.GetScopedKey(key.Id)!;
+        Assert.True(updatedKey.IsRevoked);
+    }
+
+    [Fact]
+    public void DeactivateUser_NonExistentUser_Throws()
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.DeactivateUser("nonexistent-id"));
+
+        Assert.Contains("not found", ex.Message);
     }
 }
