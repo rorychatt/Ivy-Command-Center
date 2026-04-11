@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging.Abstractions;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
 
@@ -28,7 +29,7 @@ public class KeyVaultServiceEncryptionTests : IDisposable
             Directory.Delete(_tempDir, true);
     }
 
-    private KeyVaultService CreateService() => new(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath), _encryption);
+    private KeyVaultService CreateService() => new(new JsonFileVaultStore(_encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath), _encryption);
 
     [Fact]
     public void MasterKey_Value_RoundTrips_Through_SaveLoad()
@@ -125,11 +126,11 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         // which attempts decryption, so the exception is thrown during KeyVaultService creation
         var oldEncryption = new EncryptionService(_originalKeyBytes);
         Assert.ThrowsAny<CryptographicException>(() =>
-            new KeyVaultService(new JsonFileVaultStore(oldEncryption, _tempDir, _vaultPath), oldEncryption));
+            new KeyVaultService(new JsonFileVaultStore(oldEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath), oldEncryption));
 
         // _encryption was mutated in-place by RotateKey() — it now holds the new key,
         // so this new service + store will decrypt with the rotated key.
-        var svc2 = new KeyVaultService(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath), _encryption);
+        var svc2 = new KeyVaultService(new JsonFileVaultStore(_encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath), _encryption);
 
         // All master key values should round-trip
         Assert.Equal("secret-value-1", svc2.GetMasterKey(mk1.Id)!.Value);
@@ -186,7 +187,7 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         await svc.RotateEncryptionKeyAsync();
 
         // Reload with the same encryption service (which now has the new key)
-        var svc2 = new KeyVaultService(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath), _encryption);
+        var svc2 = new KeyVaultService(new JsonFileVaultStore(_encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath), _encryption);
 
         // All master key values should round-trip
         Assert.Equal("secret-value-1", svc2.GetMasterKey(mk1.Id)!.Value);

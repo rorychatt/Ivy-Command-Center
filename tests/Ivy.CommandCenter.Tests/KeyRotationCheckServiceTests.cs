@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using IvyCommandCenter.Services;
 using Xunit;
 
@@ -35,7 +36,7 @@ public class KeyRotationCheckServiceTests
         File.WriteAllText(metaPath, JsonSerializer.Serialize(metadata));
 
         var encryption = new EncryptionService(key, metaPath);
-        var store = new JsonFileVaultStore(encryption, tempDir, vaultPath);
+        var store = new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, tempDir, vaultPath);
         var vault = new KeyVaultService(store, encryption);
 
         return (encryption, vault, tempDir);
