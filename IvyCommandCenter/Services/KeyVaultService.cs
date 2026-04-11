@@ -15,6 +15,11 @@ public class KeyVaultService
         SeedDefaults();
     }
 
+    internal KeyVaultService(EncryptionService encryption, string vaultDir, string vaultPath)
+        : this(new JsonFileVaultStore(encryption, vaultDir, vaultPath))
+    {
+    }
+
     public List<MasterKey> GetMasterKeys() => _data.MasterKeys;
 
     public MasterKey? GetMasterKey(string id) => _data.MasterKeys.FirstOrDefault(k => k.Id == id);
@@ -108,20 +113,7 @@ public class KeyVaultService
 
     public void RotateEncryptionKey()
     {
-        var oldKey = _encryption.RotateKey();
-
-        foreach (var mk in _data.MasterKeys)
-        {
-            if (!string.IsNullOrEmpty(mk.EncryptedValue))
-                mk.EncryptedValue = _encryption.ReEncrypt(mk.EncryptedValue, oldKey);
-        }
-
-        foreach (var sk in _data.ScopedKeys)
-        {
-            if (!string.IsNullOrEmpty(sk.EncryptedToken))
-                sk.EncryptedToken = _encryption.ReEncrypt(sk.EncryptedToken, oldKey);
-        }
-
+        _store.RotateEncryptionKey();
         Save();
     }
 

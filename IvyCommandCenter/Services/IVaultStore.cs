@@ -6,6 +6,7 @@ public interface IVaultStore
 {
     VaultData Load();
     void Save(VaultData data);
+    void RotateEncryptionKey();
 }
 
 public class VaultData
