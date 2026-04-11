@@ -430,6 +430,36 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         // ValidateAccess should immediately reflect deletion (no stale cache hit)
         Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
     }
+
+    [Fact]
+    public void ReactivateUser_InvalidatesScopedKeyUserCache()
+    {
+        var user = _userService.CreateUser("reactivate-cache-user", "Reactivate", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Reactivate Cache Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache — user is active
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate directly in vault (bypass UserService to avoid revoking the scoped key)
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Invalidate cache so next call populates with isActive=false
+        _scopedKeyService.InvalidateUserCache(user.Id);
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Reactivate user via UserService — should invalidate cache automatically
+        _userService.ReactivateUser(user.Id);
+
+        // ValidateAccess should immediately reflect reactivation (no stale false cache hit)
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
     [Fact]
     public void SweepExpiredEntries_RemovesStaleScopedKeyEntries()
     {
