@@ -5,38 +5,42 @@ namespace IvyCommandCenter.Services;
 public interface IKeyVaultService
 {
     // MasterKey CRUD
-    List<MasterKey> GetMasterKeys();
+    IReadOnlyList<MasterKey> GetMasterKeys();
     MasterKey? GetMasterKey(string id);
     void AddMasterKey(MasterKey key);
     void UpdateMasterKey(MasterKey key);
     void DeleteMasterKey(string id);
 
     // Resource CRUD
-    List<Resource> GetResources(string? masterKeyId = null);
+    IReadOnlyList<Resource> GetResources(string? masterKeyId = null);
     Resource? GetResource(string id);
     void AddResource(Resource resource);
     void UpdateResource(Resource resource);
     void DeleteResource(string id);
 
     // ScopedKey CRUD
-    List<ScopedKey> GetScopedKeys(string? masterKeyId = null);
+    IReadOnlyList<ScopedKey> GetScopedKeys(string? masterKeyId = null);
     ScopedKey? GetScopedKey(string id);
     void AddScopedKey(ScopedKey scopedKey);
     void RevokeScopedKey(string id);
     void DeleteScopedKey(string id);
 
+    // Credential detection
+    bool IsUsingDefaultCredentials();
+
     // Encryption
     void RotateEncryptionKey();
+    Task RotateEncryptionKeyAsync(IProgress<string>? progress = null);
 
     // User CRUD
-    List<User> GetUsers();
+    IReadOnlyList<User> GetUsers();
     User? GetUser(string id);
     void AddUser(User user);
     void UpdateUser(User user);
     void DeleteUser(string id);
 
     // Role CRUD
-    List<Role> GetRoles();
+    IReadOnlyList<Role> GetRoles();
     Role? GetRole(string id);
     Role? GetRoleByName(string name);
     void AddRole(Role role);

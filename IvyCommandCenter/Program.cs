@@ -9,7 +9,7 @@ server.Services.AddSingleton<EncryptionService>();
 server.Services.AddSingleton<IEncryptionService>(sp => sp.GetRequiredService<EncryptionService>());
 server.Services.AddSingleton<IVaultStore, JsonFileVaultStore>();
 server.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
-server.Services.AddSingleton<UserService>();
+server.Services.AddSingleton<IUserService, UserService>();
 server.Services.AddSingleton<ScopedKeyService>();
 server.Services.AddSingleton<PermissionService>();
 server.Services.AddSingleton(new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate = false });
@@ -17,12 +17,12 @@ server.UseAuth<CommandCenterAuthProvider>();
 server.AddAppsFromAssembly();
 server.UseAppShell(new AppShellSettings().UseTabs(preventDuplicates: true));
 
-// Check key rotation policy on startup (using real DI container, not a duplicate)
+// Check key rotation policy and default credentials on startup (using real DI container, not a duplicate)
 server.UseWebApplication(app =>
 {
     KeyRotationCheckService.CheckAndRotate(
-        app.Services.GetRequiredService<EncryptionService>(),
-        app.Services.GetRequiredService<KeyVaultService>(),
+        app.Services.GetRequiredService<IEncryptionService>(),
+        app.Services.GetRequiredService<IKeyVaultService>(),
         app.Services.GetRequiredService<KeyRotationPolicy>());
 
     // Seed default admin password if the admin user has no password hash
@@ -32,7 +32,9 @@ server.UseWebApplication(app =>
     if (admin is not null && string.IsNullOrEmpty(admin.PasswordHash))
     {
         userService.SetPassword(admin.Id, "admin");
+        Console.ForegroundColor = ConsoleColor.Yellow;
         Console.WriteLine("WARNING: Default admin password set to 'admin'. Change it immediately.");
+        Console.ResetColor();
     }
 });
 

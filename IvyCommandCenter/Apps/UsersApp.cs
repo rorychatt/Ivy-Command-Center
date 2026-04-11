@@ -21,7 +21,7 @@ public class UsersApp : ViewBase
     public override object? Build()
     {
         var vault = UseService<IKeyVaultService>();
-        var userService = UseService<UserService>();
+        var userService = UseService<IUserService>();
         var client = UseService<IClientProvider>();
         var refreshToken = UseRefreshToken();
 
@@ -108,7 +108,7 @@ public class UsersApp : ViewBase
         ).Gap(4).Padding(6);
     }
 
-    private static object BuildPermissionsDetail(UserService userService, User user)
+    private static object BuildPermissionsDetail(IUserService userService, User user)
     {
         var permissions = userService.GetEffectivePermissions(user.Id);
 
@@ -131,7 +131,7 @@ public class UsersApp : ViewBase
 public class CreateUserDialog(
     IState<bool> isOpen,
     IKeyVaultService vault,
-    UserService userService,
+    IUserService userService,
     IClientProvider client,
     RefreshToken refreshToken) : ViewBase
 {
@@ -196,7 +196,7 @@ public class CreateUserDialog(
 public class EditUserDialog(
     IState<string?> editingUserId,
     IKeyVaultService vault,
-    UserService userService,
+    IUserService userService,
     IClientProvider client,
     RefreshToken refreshToken) : ViewBase
 {
@@ -264,13 +264,11 @@ public class EditUserDialog(
 
                 if (user.IsActive && !isActive.Value)
                 {
-                    vault.UpdateUser(user);
-                    userService.DeactivateUser(user.Id);
+                    userService.DeactivateUser(user.Id, user);
                 }
                 else if (!user.IsActive && isActive.Value)
                 {
-                    vault.UpdateUser(user);
-                    userService.ReactivateUser(user.Id);
+                    userService.ReactivateUser(user.Id, user);
                 }
                 else
                 {

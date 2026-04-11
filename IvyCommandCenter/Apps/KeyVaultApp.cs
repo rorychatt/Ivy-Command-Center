@@ -42,12 +42,12 @@ public class KeyVaultApp : ViewBase
             Layout.Horizontal(
                 Text.H2("Key Vault"),
                 Layout.Horizontal(
-                    new Button("Rotate Encryption Key", onClick: _ =>
+                    new Button("Rotate Encryption Key", onClick: async _ =>
                     {
                         try
                         {
-                            vault.RotateEncryptionKey();
-                            client.Toast("Encryption key rotated successfully. Old key backed up to .vault-key.bak.", "Key Vault");
+                            var progress = new Progress<string>(msg => client.Toast(msg, "Key Vault"));
+                            await vault.RotateEncryptionKeyAsync(progress);
                             refreshToken.Refresh();
                         }
                         catch (Exception ex)

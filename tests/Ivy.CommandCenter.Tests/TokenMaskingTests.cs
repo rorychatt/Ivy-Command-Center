@@ -34,6 +34,13 @@ public class TokenMaskingTests
     }
 
     [Fact]
+    public void Mask_Null_ReturnsEmpty()
+    {
+        var result = TokenMasking.Mask(null!, 4, MaskPosition.Prefix);
+        Assert.Equal("", result);
+    }
+
+    [Fact]
     public void Mask_CustomVisibleChars()
     {
         var result = TokenMasking.Mask("abcdefgh", 6, MaskPosition.Prefix);

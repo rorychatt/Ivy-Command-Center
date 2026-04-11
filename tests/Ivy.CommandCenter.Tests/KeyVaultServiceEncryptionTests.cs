@@ -9,6 +9,7 @@ public class KeyVaultServiceEncryptionTests : IDisposable
     private readonly string _tempDir;
     private readonly string _vaultPath;
     private readonly EncryptionService _encryption;
+    private readonly byte[] _originalKeyBytes;
 
     public KeyVaultServiceEncryptionTests()
     {
@@ -17,6 +18,7 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         _vaultPath = Path.Combine(_tempDir, "vault.json");
 
         var key = RandomNumberGenerator.GetBytes(32);
+        _originalKeyBytes = (byte[])key.Clone();
         _encryption = new EncryptionService(key);
     }
 
@@ -109,10 +111,24 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         var token1 = svc.GetScopedKey(sk1.Id)!.Token;
         var token2 = svc.GetScopedKey(sk2.Id)!.Token;
 
+        // Capture on-disk ciphertext before rotation
+        var jsonBefore = File.ReadAllText(_vaultPath);
+
         // Rotate
         svc.RotateEncryptionKey();
 
-        // Reload with the same encryption service (which now has the new key)
+        // Verify on-disk ciphertext changed after rotation
+        var jsonAfter = File.ReadAllText(_vaultPath);
+        Assert.NotEqual(jsonBefore, jsonAfter);
+
+        // Verify old key cannot decrypt post-rotation data — construction triggers Load()
+        // which attempts decryption, so the exception is thrown during KeyVaultService creation
+        var oldEncryption = new EncryptionService(_originalKeyBytes);
+        Assert.ThrowsAny<CryptographicException>(() =>
+            new KeyVaultService(new JsonFileVaultStore(oldEncryption, _tempDir, _vaultPath), oldEncryption));
+
+        // _encryption was mutated in-place by RotateKey() — it now holds the new key,
+        // so this new service + store will decrypt with the rotated key.
         var svc2 = new KeyVaultService(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath), _encryption);
 
         // All master key values should round-trip
@@ -146,6 +162,63 @@ public class KeyVaultServiceEncryptionTests : IDisposable
     {
         var sk = new ScopedKey { Token = "" };
         Assert.Equal("", sk.MaskedToken);
+    }
+
+    [Fact]
+    public async Task RotateEncryptionKeyAsync_AllEntries_ReEncrypted()
+    {
+        var svc = CreateService();
+
+        var mk1 = new MasterKey { Name = "Key1", Provider = "AWS", Value = "secret-value-1" };
+        var mk2 = new MasterKey { Name = "Key2", Provider = "Azure", Value = "secret-value-2" };
+        svc.AddMasterKey(mk1);
+        svc.AddMasterKey(mk2);
+
+        var sk1 = new ScopedKey { MasterKeyId = mk1.Id, Label = "Scope1" };
+        var sk2 = new ScopedKey { MasterKeyId = mk2.Id, Label = "Scope2" };
+        svc.AddScopedKey(sk1);
+        svc.AddScopedKey(sk2);
+
+        var token1 = svc.GetScopedKey(sk1.Id)!.Token;
+        var token2 = svc.GetScopedKey(sk2.Id)!.Token;
+
+        // Rotate using async variant
+        await svc.RotateEncryptionKeyAsync();
+
+        // Reload with the same encryption service (which now has the new key)
+        var svc2 = new KeyVaultService(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath), _encryption);
+
+        // All master key values should round-trip
+        Assert.Equal("secret-value-1", svc2.GetMasterKey(mk1.Id)!.Value);
+        Assert.Equal("secret-value-2", svc2.GetMasterKey(mk2.Id)!.Value);
+
+        // All scoped key tokens should round-trip
+        Assert.Equal(token1, svc2.GetScopedKey(sk1.Id)!.Token);
+        Assert.Equal(token2, svc2.GetScopedKey(sk2.Id)!.Token);
+    }
+
+    [Fact]
+    public async Task RotateEncryptionKeyAsync_ReportsProgress()
+    {
+        var svc = CreateService();
+
+        var mk = new MasterKey { Name = "Key1", Provider = "AWS", Value = "secret-1" };
+        svc.AddMasterKey(mk);
+
+        var sk = new ScopedKey { MasterKeyId = mk.Id, Label = "Scope1" };
+        svc.AddScopedKey(sk);
+
+        var messages = new List<string>();
+        var progress = new Progress<string>(msg => messages.Add(msg));
+
+        await svc.RotateEncryptionKeyAsync(progress);
+
+        // Allow Progress<T> callbacks to complete (they post to SynchronizationContext)
+        await Task.Delay(100);
+
+        Assert.Contains(messages, m => m.Contains("Encryption key rotated"));
+        Assert.Contains(messages, m => m.Contains("Re-encrypted"));
+        Assert.Contains(messages, m => m.Contains("Done."));
     }
 
     [Fact]
