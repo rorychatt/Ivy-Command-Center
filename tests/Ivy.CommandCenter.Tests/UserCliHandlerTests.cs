@@ -51,7 +51,7 @@ public class UserCliHandlerTests : IDisposable
     [Fact]
     public void AddUser_ValidArgs_CreatesUserInVault()
     {
-        var args = new[] { "--add-user", "testuser", "--password", "pass123", "--role", "Admin" };
+        var args = new[] { "--add-user", "testuser", "--password", "pass1234", "--role", "Admin" };
 
         var handled = UserCliHandler.TryHandle(args, _serviceProvider);
 
@@ -59,28 +59,28 @@ public class UserCliHandlerTests : IDisposable
         var user = _vault.GetUsers().FirstOrDefault(u => u.Username == "testuser");
         Assert.NotNull(user);
         Assert.Contains("Admin", user.RoleNames);
-        Assert.True(_userService.VerifyPassword("testuser", "pass123"));
+        Assert.True(_userService.VerifyPassword("testuser", "pass1234"));
     }
 
     [Fact]
     public void SetPassword_ValidArgs_UpdatesPassword()
     {
-        _userService.CreateUser("testuser", null, null, ["Admin"], "oldpass");
+        _userService.CreateUser("testuser", null, null, ["Admin"], "oldpass1");
 
-        var args = new[] { "--set-password", "testuser", "newpass" };
+        var args = new[] { "--set-password", "testuser", "newpass1" };
 
         var handled = UserCliHandler.TryHandle(args, _serviceProvider);
 
         Assert.True(handled);
-        Assert.True(_userService.VerifyPassword("testuser", "newpass"));
-        Assert.False(_userService.VerifyPassword("testuser", "oldpass"));
+        Assert.True(_userService.VerifyPassword("testuser", "newpass1"));
+        Assert.False(_userService.VerifyPassword("testuser", "oldpass1"));
     }
 
     [Fact]
     public void AddUser_DuplicateUsername_ReturnsError()
     {
         // "admin" is seeded by default
-        var args = new[] { "--add-user", "admin", "--password", "pass123", "--role", "Admin" };
+        var args = new[] { "--add-user", "admin", "--password", "pass1234", "--role", "Admin" };
 
         var handled = UserCliHandler.TryHandle(args, _serviceProvider);
 
@@ -93,7 +93,7 @@ public class UserCliHandlerTests : IDisposable
     [Fact]
     public void SetPassword_UnknownUser_ReturnsError()
     {
-        var args = new[] { "--set-password", "nonexistent", "newpass" };
+        var args = new[] { "--set-password", "nonexistent", "newpass1" };
 
         var handled = UserCliHandler.TryHandle(args, _serviceProvider);
 
@@ -116,8 +116,8 @@ public class UserCliHandlerTests : IDisposable
     [Fact]
     public void ListUsers_ReturnsAllUsers()
     {
-        _userService.CreateUser("alice", null, null, ["Admin"], "pass1");
-        _userService.CreateUser("bob", null, null, ["Admin"], "pass2");
+        _userService.CreateUser("alice", null, null, ["Admin"], "password1");
+        _userService.CreateUser("bob", null, null, ["Admin"], "password2");
 
         var args = new[] { "--list-users" };
 
@@ -130,8 +130,8 @@ public class UserCliHandlerTests : IDisposable
     [Fact]
     public void DeleteUser_ValidUsername_RemovesUser()
     {
-        _userService.CreateUser("alice", null, null, ["Admin"], "pass1");
-        _userService.CreateUser("toremove", null, null, ["Admin"], "pass2");
+        _userService.CreateUser("alice", null, null, ["Admin"], "password1");
+        _userService.CreateUser("toremove", null, null, ["Admin"], "password2");
 
         var args = new[] { "--delete-user", "toremove" };
 
