@@ -179,6 +179,19 @@ public class UserServiceTests : IDisposable
     }
 
     [Fact]
+    public void DeleteUser_WithUserParameter_SkipsLookup()
+    {
+        var user = _userService.CreateUser("deletetest", null, null, ["Admin"]);
+
+        // Delete using the pre-fetched user object
+        _userService.DeleteUser(user.Id, user);
+
+        // Verify user is actually deleted
+        var remaining = _vault.GetUsers().Where(u => u.Id == user.Id);
+        Assert.Empty(remaining);
+    }
+
+    [Fact]
     public void DeactivateUser_RevokesCreatedScopedKeys()
     {
         var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
