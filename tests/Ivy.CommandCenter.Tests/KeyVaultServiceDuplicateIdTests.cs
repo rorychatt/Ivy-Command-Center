@@ -8,20 +8,6 @@ public class KeyVaultServiceDuplicateIdTests
 {
     private static readonly EncryptionService DummyEncryption = new(RandomNumberGenerator.GetBytes(32));
 
-    private class MockVaultStore : IVaultStore
-    {
-        public VaultData Data { get; set; } = new();
-
-        public VaultData Load() => Data;
-
-        public void Save(VaultData data)
-        {
-            Data = data;
-        }
-
-        public void RotateEncryptionKey() { }
-    }
-
     [Fact]
     public void AddMasterKey_DuplicateId_Throws()
     {

@@ -8,22 +8,6 @@ public class KeyVaultServiceWithMockStoreTests
 {
     private static readonly EncryptionService DummyEncryption = new(RandomNumberGenerator.GetBytes(32));
 
-    private class MockVaultStore : IVaultStore
-    {
-        public VaultData Data { get; set; } = new();
-        public int SaveCount { get; private set; }
-
-        public VaultData Load() => Data;
-
-        public void Save(VaultData data)
-        {
-            Data = data;
-            SaveCount++;
-        }
-
-        public void RotateEncryptionKey() { }
-    }
-
     private static KeyVaultService CreateService(MockVaultStore store) =>
         new(store, new EncryptionService(RandomNumberGenerator.GetBytes(32)));
 
