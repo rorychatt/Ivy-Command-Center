@@ -57,6 +57,28 @@ dotnet user-secrets set "BasicAuth:JwtSecret" "$(openssl rand -base64 32)"
 
 On first run, a default admin user is seeded. Change the default password after initial setup.
 
+## Configuration
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `ScopedKeyService:CacheTtlSeconds` | `30` | TTL in seconds for the in-memory user-active and scoped-key caches in `ScopedKeyService`. Lower values reduce stale-data risk; higher values reduce repeated lookups. |
+
+Set via environment variables, user secrets, or an `appsettings.json` file:
+
+```bash
+# Via user secrets
+dotnet user-secrets set "ScopedKeyService:CacheTtlSeconds" "60"
+```
+
+```json
+// Via appsettings.json (create in IvyCommandCenter/ project root if needed)
+{
+  "ScopedKeyService": {
+    "CacheTtlSeconds": 60
+  }
+}
+```
+
 ## Storage
 
 Data is stored in `~/.ivy-command-center/vault.json`.
