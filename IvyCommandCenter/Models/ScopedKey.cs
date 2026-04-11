@@ -29,4 +29,8 @@ public class ScopedKey
     public bool IsExpired => ExpiresAt.HasValue && ExpiresAt.Value < DateTime.UtcNow;
 
     public bool IsActive => !IsRevoked && !IsExpired;
+
+    public string MaskedToken => Token.Length > 4
+        ? Token[..4] + new string('*', Token.Length - 4)
+        : new string('*', Token.Length);
 }
