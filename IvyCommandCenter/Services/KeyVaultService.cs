@@ -161,14 +161,30 @@ public class KeyVaultService
         foreach (var mk in data.MasterKeys)
         {
             if (!string.IsNullOrEmpty(mk.EncryptedValue))
-                mk.Value = _encryption.Decrypt(mk.EncryptedValue);
+            {
+                try
+                {
+                    mk.Value = _encryption.Decrypt(mk.EncryptedValue);
+                }
+                catch (AuthenticationTagMismatchException)
+                {
+                    mk.Value = ""; // Key mismatch — encrypted value unreadable
+                }
+            }
         }
 
         foreach (var sk in data.ScopedKeys)
         {
             if (!string.IsNullOrEmpty(sk.EncryptedToken))
             {
-                sk.Token = _encryption.Decrypt(sk.EncryptedToken);
+                try
+                {
+                    sk.Token = _encryption.Decrypt(sk.EncryptedToken);
+                }
+                catch (AuthenticationTagMismatchException)
+                {
+                    sk.Token = ""; // Key mismatch — encrypted token unreadable
+                }
             }
             else if (legacyTokens.TryGetValue(sk.Id, out var legacyToken) && !string.IsNullOrEmpty(legacyToken))
             {
