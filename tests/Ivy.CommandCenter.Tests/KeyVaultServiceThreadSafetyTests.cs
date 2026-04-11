@@ -20,6 +20,8 @@ public class KeyVaultServiceThreadSafetyTests
         {
             lock (_lock) { Data = data; }
         }
+
+        public void RotateEncryptionKey() { }
     }
 
     [Fact]

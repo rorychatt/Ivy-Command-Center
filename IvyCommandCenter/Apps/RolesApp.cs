@@ -18,7 +18,7 @@ public class RolesApp : ViewBase
 {
     public override object? Build()
     {
-        var vault = UseService<KeyVaultService>();
+        var vault = UseService<IKeyVaultService>();
         var client = UseService<IClientProvider>();
         var refreshToken = UseRefreshToken();
 
@@ -81,7 +81,7 @@ public class RolesApp : ViewBase
 
 public class CreateRoleDialog(
     IState<bool> isOpen,
-    KeyVaultService vault,
+    IKeyVaultService vault,
     IClientProvider client,
     RefreshToken refreshToken) : ViewBase
 {
@@ -169,7 +169,7 @@ public class CreateRoleDialog(
 
 public class EditRoleDialog(
     IState<string?> editingRoleId,
-    KeyVaultService vault,
+    IKeyVaultService vault,
     IClientProvider client,
     RefreshToken refreshToken) : ViewBase
 {

@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
-using Xunit;
 
 namespace Ivy.CommandCenter.Tests;
 
@@ -21,6 +20,8 @@ public class KeyVaultServiceWithMockStoreTests
             Data = data;
             SaveCount++;
         }
+
+        public void RotateEncryptionKey() { }
     }
 
     [Fact]
