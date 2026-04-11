@@ -11,9 +11,11 @@ public class EncryptionService
     private static readonly string KeyPath = Path.Combine(KeyDir, ".vault-key");
 
     private byte[] _key;
+    private readonly string? _keyPath;
 
     public EncryptionService()
     {
+        _keyPath = KeyPath;
         _key = LoadOrCreateKey();
     }
 
@@ -68,23 +70,22 @@ public class EncryptionService
         var oldKey = _key;
         var newKey = RandomNumberGenerator.GetBytes(32);
 
-        // Back up old key
-        if (File.Exists(KeyPath))
+        if (_keyPath is not null)
         {
-            var backupPath = KeyPath + ".bak";
-            File.Copy(KeyPath, backupPath, overwrite: true);
-            if (!OperatingSystem.IsWindows())
+            // Back up old key
+            if (File.Exists(_keyPath))
             {
-                File.SetUnixFileMode(backupPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                var backupPath = _keyPath + ".bak";
+                File.Copy(_keyPath, backupPath, overwrite: true);
+                if (!OperatingSystem.IsWindows())
+                    File.SetUnixFileMode(backupPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             }
-        }
 
-        // Write new key to disk
-        Directory.CreateDirectory(KeyDir);
-        File.WriteAllText(KeyPath, Convert.ToBase64String(newKey));
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(KeyPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            // Write new key to disk
+            Directory.CreateDirectory(Path.GetDirectoryName(_keyPath)!);
+            File.WriteAllText(_keyPath, Convert.ToBase64String(newKey));
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(_keyPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
 
         _key = newKey;
