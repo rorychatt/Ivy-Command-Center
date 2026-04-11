@@ -40,6 +40,7 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
             if (!validation.IsValid)
                 throw new ArgumentException($"Password does not meet policy requirements: {string.Join("; ", validation.Errors)}");
             user.PasswordHash = HashPassword(password);
+            user.PasswordChangedAt = DateTime.UtcNow;
         }
 
         vault.AddUser(user);
@@ -59,6 +60,7 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
         }
 
         user.PasswordHash = HashPassword(password);
+        user.PasswordChangedAt = DateTime.UtcNow;
         vault.UpdateUser(user);
     }
 
@@ -111,6 +113,7 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
             ?? throw new ArgumentException($"User '{username}' not found.");
 
         user.PasswordHash = HashPassword(newPassword);
+        user.PasswordChangedAt = DateTime.UtcNow;
         vault.UpdateUser(user);
     }
 

@@ -53,6 +53,12 @@ public class MyAccountApp : ViewBase
                             ? new Fragment(user.RoleNames.Select(r =>
                                 (object)new Callout(r).Variant(CalloutVariant.Info)).ToArray())
                             : (object)Text.Muted("No roles assigned")
+                    ).Gap(2),
+                    Layout.Horizontal(
+                        Text.Label("Password Last Changed"),
+                        user.PasswordChangedAt is not null
+                            ? Text.Literal(user.PasswordChangedAt.Value.ToString("g"))
+                            : Text.Muted("Never")
                     ).Gap(2)
                 ).Gap(2)
             ).Title("Account Information"),
