@@ -26,7 +26,7 @@ public class UserServiceTests : IDisposable
                 ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
-        var scopedKeyService = new ScopedKeyService(_vault, null!);
+        var scopedKeyService = new ScopedKeyService(_vault, null!, config);
         _userService = new UserService(_vault, config, scopedKeyService);
     }
 
