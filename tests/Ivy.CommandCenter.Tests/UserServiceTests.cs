@@ -435,4 +435,35 @@ public class UserServiceTests : IDisposable
         Assert.NotNull(stored.PasswordHash);
         Assert.StartsWith("$argon2", stored.PasswordHash);
     }
+
+    [Fact]
+    public void ChangeOwnPassword_CorrectCurrentPassword_UpdatesHash()
+    {
+        _userService.CreateUser("testuser", "Test", null, ["Admin"], "oldpass");
+
+        _userService.ChangeOwnPassword("testuser", "oldpass", "newpass");
+
+        Assert.True(_userService.VerifyPassword("testuser", "newpass"));
+        Assert.False(_userService.VerifyPassword("testuser", "oldpass"));
+    }
+
+    [Fact]
+    public void ChangeOwnPassword_WrongCurrentPassword_ThrowsArgumentException()
+    {
+        _userService.CreateUser("testuser", "Test", null, ["Admin"], "oldpass");
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.ChangeOwnPassword("testuser", "wrongpass", "newpass"));
+
+        Assert.Contains("incorrect", ex.Message);
+    }
+
+    [Fact]
+    public void ChangeOwnPassword_NonExistentUser_ThrowsArgumentException()
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.ChangeOwnPassword("nonexistent", "any", "any"));
+
+        Assert.Contains("incorrect", ex.Message);
+    }
 }

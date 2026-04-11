@@ -62,6 +62,19 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
         });
     }
 
+    public void ChangeOwnPassword(string username, string currentPassword, string newPassword)
+    {
+        if (!VerifyPassword(username, currentPassword))
+            throw new ArgumentException("Current password is incorrect.");
+
+        var user = vault.GetUsers()
+            .FirstOrDefault(u => u.Username.Equals(username, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"User '{username}' not found.");
+
+        user.PasswordHash = HashPassword(newPassword);
+        vault.UpdateUser(user);
+    }
+
     private string HashPassword(string password)
     {
         var config = new Argon2Config
