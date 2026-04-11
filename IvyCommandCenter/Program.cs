@@ -23,6 +23,7 @@ server.Services.AddSingleton<ScopedKeyService>();
 server.Services.AddSingleton<IUserCacheInvalidator>(sp => sp.GetRequiredService<ScopedKeyService>());
 server.Services.AddSingleton(new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate = false });
 server.Services.AddSingleton<KeyRotationCheckService>();
+server.Services.AddSingleton<BasicAuthSecretCheckService>();
 server.UseAuth<CommandCenterAuthProvider>();
 server.AddAppsFromAssembly();
 server.UseAppShell(new AppShellSettings().UseTabs(preventDuplicates: true));
@@ -42,6 +43,9 @@ server.UseWebApplication(app =>
         app.Services.GetRequiredService<IEncryptionService>(),
         app.Services.GetRequiredService<IKeyVaultService>(),
         app.Services.GetRequiredService<KeyRotationPolicy>());
+
+    var secretCheck = app.Services.GetRequiredService<BasicAuthSecretCheckService>();
+    secretCheck.Check(app.Configuration);
 
     // Seed default admin password if the admin user has no password hash
     var vault = app.Services.GetRequiredService<IKeyVaultService>();
