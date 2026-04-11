@@ -8,7 +8,7 @@ server.Services.AddSingleton<EncryptionService>();
 server.Services.AddSingleton<IEncryptionService>(sp => sp.GetRequiredService<EncryptionService>());
 server.Services.AddSingleton<IVaultStore, JsonFileVaultStore>();
 server.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
-server.Services.AddSingleton<UserService>();
+server.Services.AddSingleton<IUserService, UserService>();
 server.Services.AddSingleton<ScopedKeyService>();
 server.Services.AddSingleton<PermissionService>();
 server.Services.AddSingleton(new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate = false });
@@ -20,8 +20,8 @@ server.UseAppShell(new AppShellSettings().UseTabs(preventDuplicates: true));
 server.UseWebApplication(app =>
 {
     KeyRotationCheckService.CheckAndRotate(
-        app.Services.GetRequiredService<EncryptionService>(),
-        app.Services.GetRequiredService<KeyVaultService>(),
+        app.Services.GetRequiredService<IEncryptionService>(),
+        app.Services.GetRequiredService<IKeyVaultService>(),
         app.Services.GetRequiredService<KeyRotationPolicy>());
 
     var vault = app.Services.GetRequiredService<KeyVaultService>();

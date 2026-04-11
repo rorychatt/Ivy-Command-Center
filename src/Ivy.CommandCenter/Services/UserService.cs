@@ -2,7 +2,7 @@ using Ivy.CommandCenter.Models;
 
 namespace Ivy.CommandCenter.Services;
 
-public class UserService(IKeyVaultService vault)
+public class UserService(IKeyVaultService vault) : IUserService
 {
     public User CreateUser(string username, string? displayName, string? email, List<string> roleNames)
     {

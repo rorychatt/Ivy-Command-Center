@@ -63,6 +63,64 @@ public class KeyRotationCheckServiceTests
     }
 
     [Fact]
+    public void CheckAndRotate_PolicyDisabled_LogsDisabledMessage()
+    {
+        var (encryption, vault, tempDir) = CreateServices(DateTime.UtcNow.AddDays(-100));
+        try
+        {
+            var policy = new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate = false };
+
+            var output = new StringWriter();
+            Console.SetOut(output);
+            try
+            {
+                KeyRotationCheckService.CheckAndRotate(encryption, vault, policy);
+            }
+            finally
+            {
+                Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+            }
+
+            var text = output.ToString();
+            Assert.Contains("[Info] Running key rotation check...", text);
+            Assert.Contains("[Info] Key rotation policy is disabled (MaxAgeDays=0). Skipping check.", text);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
+    public void CheckAndRotate_KeyFresh_LogsNoRotationNeeded()
+    {
+        var (encryption, vault, tempDir) = CreateServices(DateTime.UtcNow);
+        try
+        {
+            var policy = new KeyRotationPolicy { MaxAgeDays = 90, AutoRotate = false };
+
+            var output = new StringWriter();
+            Console.SetOut(output);
+            try
+            {
+                KeyRotationCheckService.CheckAndRotate(encryption, vault, policy);
+            }
+            finally
+            {
+                Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+            }
+
+            var text = output.ToString();
+            Assert.Contains("[Info] Running key rotation check...", text);
+            Assert.Contains("No rotation needed.", text);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
     public void CheckAndRotate_KeyFresh_NoAction()
     {
         var (encryption, vault, tempDir) = CreateServices(DateTime.UtcNow);

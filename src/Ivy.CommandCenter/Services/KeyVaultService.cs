@@ -23,7 +23,7 @@ public class KeyVaultService : IKeyVaultService
     {
     }
 
-    public List<MasterKey> GetMasterKeys()
+    public IReadOnlyList<MasterKey> GetMasterKeys()
     {
         lock (_lock) { return _data.MasterKeys.ToList(); }
     }
@@ -37,6 +37,8 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
+            if (_data.MasterKeys.Any(k => k.Id == key.Id))
+                throw new InvalidOperationException($"A master key with ID '{key.Id}' already exists.");
             _data.MasterKeys.Add(key);
             Save();
         }
@@ -66,7 +68,7 @@ public class KeyVaultService : IKeyVaultService
         }
     }
 
-    public List<Resource> GetResources(string? masterKeyId = null)
+    public IReadOnlyList<Resource> GetResources(string? masterKeyId = null)
     {
         lock (_lock)
         {
@@ -85,6 +87,8 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
+            if (_data.Resources.Any(r => r.Id == resource.Id))
+                throw new InvalidOperationException($"A resource with ID '{resource.Id}' already exists.");
             _data.Resources.Add(resource);
             Save();
         }
@@ -116,7 +120,7 @@ public class KeyVaultService : IKeyVaultService
         }
     }
 
-    public List<ScopedKey> GetScopedKeys(string? masterKeyId = null)
+    public IReadOnlyList<ScopedKey> GetScopedKeys(string? masterKeyId = null)
     {
         lock (_lock)
         {
@@ -135,6 +139,8 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
+            if (_data.ScopedKeys.Any(s => s.Id == scopedKey.Id))
+                throw new InvalidOperationException($"A scoped key with ID '{scopedKey.Id}' already exists.");
             scopedKey.Token = GenerateToken();
             _data.ScopedKeys.Add(scopedKey);
             Save();
@@ -229,7 +235,7 @@ public class KeyVaultService : IKeyVaultService
 
     // --- User CRUD ---
 
-    public List<User> GetUsers()
+    public IReadOnlyList<User> GetUsers()
     {
         lock (_lock) { return _data.Users.ToList(); }
     }
@@ -243,6 +249,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
+            if (_data.Users.Any(u => u.Id == user.Id))
+                throw new InvalidOperationException($"A user with ID '{user.Id}' already exists.");
+            if (_data.Users.Any(u => u.Username.Equals(user.Username, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException($"A user with username '{user.Username}' already exists.");
             _data.Users.Add(user);
             Save();
         }
@@ -272,7 +282,7 @@ public class KeyVaultService : IKeyVaultService
 
     // --- Role CRUD ---
 
-    public List<Role> GetRoles()
+    public IReadOnlyList<Role> GetRoles()
     {
         lock (_lock) { return _data.Roles.ToList(); }
     }
@@ -291,6 +301,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
+            if (_data.Roles.Any(r => r.Id == role.Id))
+                throw new InvalidOperationException($"A role with ID '{role.Id}' already exists.");
+            if (_data.Roles.Any(r => r.Name.Equals(role.Name, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException($"A role with name '{role.Name}' already exists.");
             _data.Roles.Add(role);
             Save();
         }

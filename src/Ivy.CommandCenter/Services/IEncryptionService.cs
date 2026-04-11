@@ -6,4 +6,6 @@ public interface IEncryptionService
     string Decrypt(string encrypted);
     byte[] RotateKey();
     string ReEncrypt(string encryptedValue, byte[] oldKey);
+    TimeSpan GetKeyAge();
+    KeyMetadata GetKeyMetadata();
 }
