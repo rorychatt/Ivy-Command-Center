@@ -53,6 +53,9 @@ public class ScopedKeysApp : ViewBase
                         var statusVariant = scopedKey.IsActive ? CalloutVariant.Success
                             : CalloutVariant.Warning;
                         var permissionCount = scopedKey.Permissions.Count;
+                        var createdByDisplay = scopedKey.CreatedByUserId is not null
+                            ? vault.GetUser(scopedKey.CreatedByUserId)?.Username ?? scopedKey.CreatedByUserId
+                            : null;
 
                         return (object)new Card(
                             Layout.Vertical(
@@ -60,7 +63,8 @@ public class ScopedKeysApp : ViewBase
                                     Layout.Vertical(
                                         Text.H3(scopedKey.Label),
                                         Text.Muted($"{masterKey?.Provider ?? "Unknown"} ({masterKey?.Name ?? "?"}) | {permissionCount} permission(s)"),
-                                        Text.Muted($"Created {scopedKey.CreatedAt:yyyy-MM-dd HH:mm} | Expires: {(scopedKey.ExpiresAt?.ToString("yyyy-MM-dd") ?? "Never")}")
+                                        Text.Muted($"Created {scopedKey.CreatedAt:yyyy-MM-dd HH:mm} | Expires: {(scopedKey.ExpiresAt?.ToString("yyyy-MM-dd") ?? "Never")}"),
+                                        createdByDisplay is not null ? Text.Muted($"Created by: {createdByDisplay}") : null
                                     ).Width(Size.Grow()),
                                     new Callout(status).Variant(statusVariant)
                                 ).AlignContent(Align.Center).Width(Size.Full()),
@@ -185,7 +189,8 @@ public class CreateScopedKeyDialog(
                     form.Value.MasterKeyId,
                     form.Value.Label,
                     permissions,
-                    form.Value.ExpiresAt);
+                    form.Value.ExpiresAt,
+                    createdByUserId: null);
 
                 client.Toast($"Scoped key '{form.Value.Label}' created.", "Scoped Keys");
                 isOpen.Set(false);
