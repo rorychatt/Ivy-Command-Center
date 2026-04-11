@@ -27,7 +27,7 @@ public class KeyVaultServiceEncryptionTests : IDisposable
             Directory.Delete(_tempDir, true);
     }
 
-    private KeyVaultService CreateService() => new(_encryption, _tempDir, _vaultPath);
+    private KeyVaultService CreateService() => new(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath));
 
     [Fact]
     public void MasterKey_Value_RoundTrips_Through_SaveLoad()

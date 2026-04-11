@@ -24,6 +24,8 @@ public class ScopedKey
 
     public bool IsRevoked { get; set; }
 
+    public string? CreatedByUserId { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public bool IsExpired => ExpiresAt.HasValue && ExpiresAt.Value < DateTime.UtcNow;

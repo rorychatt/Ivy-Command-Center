@@ -28,6 +28,7 @@ public class ScopedKeysApp : ViewBase
 
         var showCreate = UseState(false);
         var copiedTokenId = UseState<string?>(null);
+        var showTokenFor = UseState<string?>(null);
 
         var scopedKeys = vault.GetScopedKeys();
 
@@ -53,6 +54,9 @@ public class ScopedKeysApp : ViewBase
                         var statusVariant = scopedKey.IsActive ? CalloutVariant.Success
                             : CalloutVariant.Warning;
                         var permissionCount = scopedKey.Permissions.Count;
+                        var createdByDisplay = scopedKey.CreatedByUserId is not null
+                            ? vault.GetUser(scopedKey.CreatedByUserId)?.Username ?? scopedKey.CreatedByUserId
+                            : null;
 
                         return (object)new Card(
                             Layout.Vertical(
@@ -60,12 +64,23 @@ public class ScopedKeysApp : ViewBase
                                     Layout.Vertical(
                                         Text.H3(scopedKey.Label),
                                         Text.Muted($"{masterKey?.Provider ?? "Unknown"} ({masterKey?.Name ?? "?"}) | {permissionCount} permission(s)"),
-                                        Text.Muted($"Created {scopedKey.CreatedAt:yyyy-MM-dd HH:mm} | Expires: {(scopedKey.ExpiresAt?.ToString("yyyy-MM-dd") ?? "Never")}")
+                                        Text.Muted($"Created {scopedKey.CreatedAt:yyyy-MM-dd HH:mm} | Expires: {(scopedKey.ExpiresAt?.ToString("yyyy-MM-dd") ?? "Never")}"),
+                                        createdByDisplay is not null ? Text.Muted($"Created by: {createdByDisplay}") : null
                                     ).Width(Size.Grow()),
                                     new Callout(status).Variant(statusVariant)
                                 ).AlignContent(Align.Center).Width(Size.Full()),
                                 Layout.Horizontal(
-                                    Text.Monospaced(copiedTokenId.Value == scopedKey.Id ? "Copied!" : scopedKey.Token),
+                                    Text.Monospaced(copiedTokenId.Value == scopedKey.Id
+                                        ? "Copied!"
+                                        : showTokenFor.Value == scopedKey.Id
+                                            ? scopedKey.Token
+                                            : scopedKey.Token.Length > 4
+                                                ? scopedKey.Token[..4] + new string('*', scopedKey.Token.Length - 4)
+                                                : new string('*', scopedKey.Token.Length)),
+                                    new Button(showTokenFor.Value == scopedKey.Id ? "Hide" : "Reveal", onClick: _ =>
+                                        showTokenFor.Set(showTokenFor.Value == scopedKey.Id ? null : scopedKey.Id))
+                                        .Icon(showTokenFor.Value == scopedKey.Id ? Icons.EyeOff : Icons.Eye)
+                                        .Variant(ButtonVariant.Outline),
                                     new Button("Copy", onClick: _ =>
                                     {
                                         client.CopyToClipboard(scopedKey.Token);
@@ -185,7 +200,8 @@ public class CreateScopedKeyDialog(
                     form.Value.MasterKeyId,
                     form.Value.Label,
                     permissions,
-                    form.Value.ExpiresAt);
+                    form.Value.ExpiresAt,
+                    createdByUserId: null);
 
                 client.Toast($"Scoped key '{form.Value.Label}' created.", "Scoped Keys");
                 isOpen.Set(false);
