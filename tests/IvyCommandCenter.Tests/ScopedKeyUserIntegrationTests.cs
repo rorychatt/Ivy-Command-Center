@@ -152,4 +152,74 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Delete));
         Assert.False(_scopedKeyService.ValidateAccess(key.Token, "nonexistent", AllowedActions.Read));
     }
+
+    [Fact]
+    public void ValidateAccess_CreatorDeactivated_ReturnsFalse()
+    {
+        var user = _userService.CreateUser("active-user", "Active", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "User Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Deactivate the creator
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ValidateAccess_CreatorActive_ReturnsTrue()
+    {
+        var user = _userService.CreateUser("still-active", "Active", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Active Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ValidateAccess_CreatorDeleted_ReturnsFalse()
+    {
+        var user = _userService.CreateUser("doomed-user", "Doomed", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Doomed Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Delete the creator from the vault
+        _vault.DeleteUser(user.Id);
+
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ValidateAccess_NoCreator_SkipsUserCheck()
+    {
+        var resourceId = GetTestResourceId();
+
+        // Create a key without CreatedByUserId
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "No Creator Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        // Deactivate all users — should not affect validation
+        foreach (var user in _vault.GetUsers().ToList())
+        {
+            user.IsActive = false;
+            _vault.UpdateUser(user);
+        }
+
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
 }

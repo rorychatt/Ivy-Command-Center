@@ -57,6 +57,13 @@ public class ScopedKeyService(KeyVaultService vault, UserService userService)
         if (key is null || !key.IsActive)
             return false;
 
+        if (key.CreatedByUserId is not null)
+        {
+            var creator = vault.GetUser(key.CreatedByUserId);
+            if (creator is null || !creator.IsActive)
+                return false;
+        }
+
         var permission = key.Permissions.FirstOrDefault(p => p.ResourceId == resourceId);
         if (permission is null)
             return false;
