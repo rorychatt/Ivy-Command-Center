@@ -164,8 +164,15 @@ public class KeyVaultApp : ViewBase
                             existing.Provider = model.Provider;
                             existing.ResourceType = model.ResourceType;
                             existing.Value = model.Value;
-                            vault.UpdateMasterKey(existing);
-                            client.Toast($"Key '{model.Name}' updated.", "Key Vault");
+                            try
+                            {
+                                vault.UpdateMasterKey(existing);
+                                client.Toast($"Key '{model.Name}' updated.", "Key Vault");
+                            }
+                            catch (Exception ex)
+                            {
+                                client.Toast($"Failed to update key: {ex.Message}", "Key Vault");
+                            }
                         }
                         else
                         {
