@@ -6,10 +6,10 @@ namespace IvyCommandCenter.Services;
 public class KeyVaultService : IKeyVaultService
 {
     private readonly IVaultStore _store;
-    private readonly EncryptionService _encryption;
+    private readonly IEncryptionService _encryption;
     private VaultData _data;
 
-    public KeyVaultService(IVaultStore store, EncryptionService encryption)
+    public KeyVaultService(IVaultStore store, IEncryptionService encryption)
     {
         _store = store;
         _encryption = encryption;
@@ -17,7 +17,7 @@ public class KeyVaultService : IKeyVaultService
         SeedDefaults();
     }
 
-    internal KeyVaultService(EncryptionService encryption, string vaultDir, string vaultPath)
+    internal KeyVaultService(IEncryptionService encryption, string vaultDir, string vaultPath)
         : this(new JsonFileVaultStore(encryption, vaultDir, vaultPath), encryption)
     {
     }

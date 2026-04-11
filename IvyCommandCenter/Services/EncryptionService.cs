@@ -10,7 +10,7 @@ public class KeyMetadata
     public int RotationCount { get; set; }
 }
 
-public class EncryptionService
+public class EncryptionService : IEncryptionService
 {
     private static readonly string KeyDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
