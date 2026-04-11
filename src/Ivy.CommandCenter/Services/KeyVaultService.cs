@@ -246,6 +246,11 @@ public class KeyVaultService : IKeyVaultService
         lock (_lock) { return _data.Users.FirstOrDefault(u => u.Id == id); }
     }
 
+    public User? GetUserByUsername(string username)
+    {
+        lock (_lock) { return _data.Users.FirstOrDefault(u => u.Username.Equals(username, StringComparison.OrdinalIgnoreCase)); }
+    }
+
     public void AddUser(User user)
     {
         lock (_lock)
