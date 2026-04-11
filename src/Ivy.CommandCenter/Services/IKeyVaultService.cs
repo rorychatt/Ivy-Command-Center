@@ -7,6 +7,7 @@ public interface IKeyVaultService
     // MasterKey CRUD
     IReadOnlyList<MasterKey> GetMasterKeys();
     MasterKey? GetMasterKey(string id);
+    MasterKey? GetMasterKeyByName(string name);
     void AddMasterKey(MasterKey key);
     void UpdateMasterKey(MasterKey key);
     void DeleteMasterKey(string id);
