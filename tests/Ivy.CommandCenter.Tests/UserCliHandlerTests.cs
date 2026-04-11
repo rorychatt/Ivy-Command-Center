@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
 using IvyCommandCenter.CliCommands;
@@ -30,7 +31,7 @@ public class UserCliHandlerTests : IDisposable
             })
             .Build();
         var cacheInvalidator = new DeferredCacheInvalidator();
-        var userService = new UserService(vault, config, cacheInvalidator);
+        var userService = new UserService(vault, config, cacheInvalidator, Options.Create(new PasswordPolicyOptions()));
 
         var services = new ServiceCollection();
         services.AddSingleton<IKeyVaultService>(vault);

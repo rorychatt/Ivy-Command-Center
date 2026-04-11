@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
 using Microsoft.Extensions.Configuration;
@@ -27,7 +28,20 @@ public class UserServiceTests : IDisposable
             })
             .Build();
         var scopedKeyService = new ScopedKeyService(_vault, null!, config);
-        _userService = new UserService(_vault, config, scopedKeyService);
+        var policyOptions = Options.Create(new PasswordPolicyOptions());
+        _userService = new UserService(_vault, config, scopedKeyService, policyOptions);
+    }
+
+    private static UserService CreateServiceWithPolicy(KeyVaultService vault, PasswordPolicyOptions policy)
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            })
+            .Build();
+        var scopedKeyService = new ScopedKeyService(vault, null!, config);
+        return new UserService(vault, config, scopedKeyService, Options.Create(policy));
     }
 
     public void Dispose()
@@ -464,6 +478,115 @@ public class UserServiceTests : IDisposable
         var stored = _vault.GetUser(user.Id)!;
         Assert.NotNull(stored.PasswordHash);
         Assert.StartsWith("$argon2", stored.PasswordHash);
+    }
+
+    [Fact]
+    public void SetPassword_TooShort_Throws()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.SetPassword(user.Id, "short"));
+
+        Assert.Contains("at least 8 characters", ex.Message);
+    }
+
+    [Fact]
+    public void SetPassword_DisallowedPassword_Throws()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.SetPassword(user.Id, "admin"));
+
+        Assert.Contains("not allowed", ex.Message);
+    }
+
+    [Fact]
+    public void SetPassword_MeetsDefaultPolicy_Succeeds()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        _userService.SetPassword(user.Id, "validpass");
+
+        var stored = _vault.GetUser(user.Id)!;
+        Assert.NotNull(stored.PasswordHash);
+        Assert.StartsWith("$argon2", stored.PasswordHash);
+    }
+
+    [Fact]
+    public void ValidatePassword_RequireUppercase_RejectsAllLower()
+    {
+        var policy = new PasswordPolicyOptions { RequireUppercase = true };
+        var service = CreateServiceWithPolicy(_vault, policy);
+
+        var result = service.ValidatePassword("alllowercase");
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.Contains("uppercase"));
+    }
+
+    [Fact]
+    public void ValidatePassword_RequireDigit_RejectsNoDigit()
+    {
+        var policy = new PasswordPolicyOptions { RequireDigit = true };
+        var service = CreateServiceWithPolicy(_vault, policy);
+
+        var result = service.ValidatePassword("nodigitshere");
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.Contains("digit"));
+    }
+
+    [Fact]
+    public void ValidatePassword_RequireSpecialChar_RejectsNoSpecial()
+    {
+        var policy = new PasswordPolicyOptions { RequireSpecialChar = true };
+        var service = CreateServiceWithPolicy(_vault, policy);
+
+        var result = service.ValidatePassword("NoSpecial123");
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.Contains("special character"));
+    }
+
+    [Fact]
+    public void ValidatePassword_MultipleFailures_ReturnsAllErrors()
+    {
+        var policy = new PasswordPolicyOptions
+        {
+            MinLength = 12,
+            RequireUppercase = true,
+            RequireDigit = true,
+            RequireSpecialChar = true,
+        };
+        var service = CreateServiceWithPolicy(_vault, policy);
+
+        var result = service.ValidatePassword("short");
+
+        Assert.False(result.IsValid);
+        Assert.True(result.Errors.Count >= 3);
+    }
+
+    [Fact]
+    public void SetPassword_BypassPolicy_AllowsAdminSeed()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        _userService.SetPassword(user.Id, "admin", bypassPolicy: true);
+
+        var stored = _vault.GetUser(user.Id)!;
+        Assert.NotNull(stored.PasswordHash);
+        Assert.StartsWith("$argon2", stored.PasswordHash);
+    }
+
+    [Fact]
+    public void CreateUser_WithPassword_ValidatesPolicy()
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.CreateUser("testuser", null, null, ["Admin"], "short"));
+
+        Assert.Contains("at least 8 characters", ex.Message);
     }
 
     [Fact]

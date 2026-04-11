@@ -3,14 +3,17 @@ using System.Text;
 using Isopoh.Cryptography.Argon2;
 using Ivy.CommandCenter.Models;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 
 namespace Ivy.CommandCenter.Services;
 
-public class UserService(IKeyVaultService vault, IConfiguration configuration, IUserCacheInvalidator cacheInvalidator) : IUserService
+public class UserService(IKeyVaultService vault, IConfiguration configuration, IUserCacheInvalidator cacheInvalidator, IOptions<PasswordPolicyOptions> passwordPolicyOptions) : IUserService
 {
     private readonly byte[]? _hashSecret = configuration["BasicAuth:HashSecret"] is { } secret
         ? Convert.FromBase64String(secret)
         : null;
+
+    private readonly PasswordPolicyOptions _passwordPolicy = passwordPolicyOptions.Value;
 
     public User CreateUser(string username, string? displayName, string? email, List<string> roleNames, string? password = null)
     {
@@ -32,19 +35,56 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
         };
 
         if (password is not null)
+        {
+            var validation = ValidatePassword(password);
+            if (!validation.IsValid)
+                throw new ArgumentException($"Password does not meet policy requirements: {string.Join("; ", validation.Errors)}");
             user.PasswordHash = HashPassword(password);
+        }
 
         vault.AddUser(user);
         return user;
     }
 
-    public void SetPassword(string userId, string password, User? user = null)
+    public void SetPassword(string userId, string password, User? user = null, bool bypassPolicy = false)
     {
         user ??= vault.GetUser(userId)
             ?? throw new ArgumentException($"User '{userId}' not found.");
 
+        if (!bypassPolicy)
+        {
+            var validation = ValidatePassword(password);
+            if (!validation.IsValid)
+                throw new ArgumentException($"Password does not meet policy requirements: {string.Join("; ", validation.Errors)}");
+        }
+
         user.PasswordHash = HashPassword(password);
         vault.UpdateUser(user);
+    }
+
+    public PasswordValidationResult ValidatePassword(string password)
+    {
+        var errors = new List<string>();
+
+        if (password.Length < _passwordPolicy.MinLength)
+            errors.Add($"Password must be at least {_passwordPolicy.MinLength} characters long.");
+
+        if (_passwordPolicy.RequireUppercase && !password.Any(char.IsUpper))
+            errors.Add("Password must contain at least one uppercase letter.");
+
+        if (_passwordPolicy.RequireLowercase && !password.Any(char.IsLower))
+            errors.Add("Password must contain at least one lowercase letter.");
+
+        if (_passwordPolicy.RequireDigit && !password.Any(char.IsDigit))
+            errors.Add("Password must contain at least one digit.");
+
+        if (_passwordPolicy.RequireSpecialChar && password.All(c => char.IsLetterOrDigit(c)))
+            errors.Add("Password must contain at least one special character.");
+
+        if (_passwordPolicy.DisallowedPasswords.Any(d => d.Equals(password, StringComparison.OrdinalIgnoreCase)))
+            errors.Add("This password is not allowed.");
+
+        return new PasswordValidationResult(errors.Count == 0, errors);
     }
 
     public bool VerifyPassword(string username, string password)
