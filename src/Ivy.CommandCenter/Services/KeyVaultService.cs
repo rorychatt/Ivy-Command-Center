@@ -12,6 +12,7 @@ public class KeyVaultService : IKeyVaultService
     private readonly ILogger<KeyVaultService>? _logger;
     private VaultData _data;
     private readonly object _lock = new();
+    private Dictionary<string, int> _scopedKeyIdIndex = new();
 
     public KeyVaultService(IVaultStore store, IEncryptionService encryption, ILogger<KeyVaultService>? logger = null)
     {
@@ -19,6 +20,7 @@ public class KeyVaultService : IKeyVaultService
         _encryption = encryption;
         _logger = logger;
         _data = _store.Load();
+        RebuildScopedKeyIdIndex();
         SeedDefaults();
     }
 
@@ -81,6 +83,7 @@ public class KeyVaultService : IKeyVaultService
             _data.MasterKeys.RemoveAll(k => k.Id == id);
             _data.Resources.RemoveAll(r => r.MasterKeyId == id);
             _data.ScopedKeys.RemoveAll(s => s.MasterKeyId == id);
+            RebuildScopedKeyIdIndex();
             Save();
         }
     }
@@ -155,8 +158,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var key = _data.ScopedKeys.FirstOrDefault(s => s.Id == id);
-            return key is not null ? key with { Permissions = key.Permissions.Select(p => p with { }).ToList() } : null;
+            if (!_scopedKeyIdIndex.TryGetValue(id, out var idx))
+                return null;
+            var key = _data.ScopedKeys[idx];
+            return key with { Permissions = key.Permissions.Select(p => p with { }).ToList() };
         }
     }
 
@@ -182,10 +187,11 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            if (_data.ScopedKeys.Any(s => s.Id == scopedKey.Id))
+            if (_scopedKeyIdIndex.ContainsKey(scopedKey.Id))
                 throw new InvalidOperationException($"A scoped key with ID '{scopedKey.Id}' already exists.");
             scopedKey.Token = GenerateToken();
             _data.ScopedKeys.Add(scopedKey);
+            _scopedKeyIdIndex[scopedKey.Id] = _data.ScopedKeys.Count - 1;
             Save();
         }
     }
@@ -194,8 +200,7 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var index = _data.ScopedKeys.FindIndex(s => s.Id == scopedKey.Id);
-            if (index < 0)
+            if (!_scopedKeyIdIndex.TryGetValue(scopedKey.Id, out var index))
                 throw new KeyNotFoundException($"Scoped key with ID '{scopedKey.Id}' not found.");
             _data.ScopedKeys[index] = scopedKey;
             Save();
@@ -206,13 +211,11 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var index = _data.ScopedKeys.FindIndex(s => s.Id == id);
-            if (index >= 0)
-            {
-                var key = _data.ScopedKeys[index];
-                _data.ScopedKeys[index] = key with { IsRevoked = true };
-                Save();
-            }
+            if (!_scopedKeyIdIndex.TryGetValue(id, out var index))
+                return;
+            var key = _data.ScopedKeys[index];
+            _data.ScopedKeys[index] = key with { IsRevoked = true };
+            Save();
         }
     }
 
@@ -220,7 +223,11 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            _data.ScopedKeys.RemoveAll(s => s.Id == id);
+            if (_scopedKeyIdIndex.TryGetValue(id, out var idx))
+            {
+                _data.ScopedKeys.RemoveAt(idx);
+                RebuildScopedKeyIdIndex();
+            }
             Save();
         }
     }
@@ -300,6 +307,13 @@ public class KeyVaultService : IKeyVaultService
     {
         var bytes = RandomNumberGenerator.GetBytes(32);
         return "icc_" + Convert.ToBase64String(bytes).Replace("+", "-").Replace("/", "_").TrimEnd('=');
+    }
+
+    private void RebuildScopedKeyIdIndex()
+    {
+        _scopedKeyIdIndex.Clear();
+        for (var i = 0; i < _data.ScopedKeys.Count; i++)
+            _scopedKeyIdIndex[_data.ScopedKeys[i].Id] = i;
     }
 
     private void Save()
