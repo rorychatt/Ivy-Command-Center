@@ -10,11 +10,6 @@ namespace Ivy.CommandCenter.Tests;
 
 public class UserCliHandlerTests : IDisposable
 {
-    private class NullUserCacheInvalidator : IUserCacheInvalidator
-    {
-        public void InvalidateUserCache(string? userId = null) { }
-    }
-
     private readonly string _tempDir;
     private readonly ServiceProvider _serviceProvider;
     private readonly IKeyVaultService _vault;
@@ -34,7 +29,7 @@ public class UserCliHandlerTests : IDisposable
                 ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
-        var cacheInvalidator = new NullUserCacheInvalidator();
+        var cacheInvalidator = new DeferredCacheInvalidator();
         var userService = new UserService(vault, config, cacheInvalidator);
 
         var services = new ServiceCollection();
