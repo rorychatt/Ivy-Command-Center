@@ -148,6 +148,18 @@ public class KeyVaultService : IKeyVaultService
         }
     }
 
+    public void UpdateScopedKey(ScopedKey scopedKey)
+    {
+        lock (_lock)
+        {
+            var index = _data.ScopedKeys.FindIndex(s => s.Id == scopedKey.Id);
+            if (index < 0)
+                throw new KeyNotFoundException($"Scoped key with ID '{scopedKey.Id}' not found.");
+            _data.ScopedKeys[index] = scopedKey;
+            Save();
+        }
+    }
+
     public void RevokeScopedKey(string id)
     {
         lock (_lock)

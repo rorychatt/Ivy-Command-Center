@@ -128,4 +128,31 @@ public class KeyVaultServiceWithMockStoreTests
         Assert.Single(svc.GetUsers());
         Assert.Equal("admin", svc.GetUsers()[0].Username);
     }
+
+    [Fact]
+    public void UpdateScopedKey_ReplacesExistingAndSaves()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        var sk = new ScopedKey { MasterKeyId = "mk1", Label = "Original" };
+        svc.AddScopedKey(sk);
+        var countAfterAdd = store.SaveCount;
+
+        var updated = svc.GetScopedKey(sk.Id)!;
+        updated.Label = "Updated";
+        svc.UpdateScopedKey(updated);
+
+        Assert.True(store.SaveCount > countAfterAdd);
+        Assert.Equal("Updated", svc.GetScopedKey(sk.Id)!.Label);
+    }
+
+    [Fact]
+    public void UpdateScopedKey_ThrowsWhenNotFound()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        var sk = new ScopedKey { Id = "nonexistent", Label = "Test" };
+
+        Assert.Throws<KeyNotFoundException>(() => svc.UpdateScopedKey(sk));
+    }
 }
