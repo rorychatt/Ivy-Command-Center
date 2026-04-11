@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 
-namespace IvyCommandCenter.Models;
+namespace Ivy.CommandCenter.Models;
 
 public class User
 {

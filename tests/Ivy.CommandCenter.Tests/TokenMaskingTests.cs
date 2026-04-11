@@ -1,4 +1,4 @@
-using IvyCommandCenter.Helpers;
+using Ivy.CommandCenter.Helpers;
 using Xunit;
 
 namespace Ivy.CommandCenter.Tests;

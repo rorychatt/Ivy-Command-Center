@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Ivy;
-using IvyCommandCenter.Models;
-using IvyCommandCenter.Services;
+using Ivy.CommandCenter.Models;
+using Ivy.CommandCenter.Services;
 
 namespace IvyCommandCenter.Apps;
 

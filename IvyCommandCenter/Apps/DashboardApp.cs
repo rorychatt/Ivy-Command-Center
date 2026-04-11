@@ -1,5 +1,5 @@
 using Ivy;
-using IvyCommandCenter.Services;
+using Ivy.CommandCenter.Services;
 
 namespace IvyCommandCenter.Apps;
 

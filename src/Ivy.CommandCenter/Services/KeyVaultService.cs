@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
-using IvyCommandCenter.Models;
+using Ivy.CommandCenter.Models;
 
-namespace IvyCommandCenter.Services;
+namespace Ivy.CommandCenter.Services;
 
 public class KeyVaultService : IKeyVaultService
 {

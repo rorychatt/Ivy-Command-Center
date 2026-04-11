@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
-using IvyCommandCenter.Models;
-using IvyCommandCenter.Services;
+using Ivy.CommandCenter.Models;
+using Ivy.CommandCenter.Services;
 
 namespace Ivy.CommandCenter.Tests;
 

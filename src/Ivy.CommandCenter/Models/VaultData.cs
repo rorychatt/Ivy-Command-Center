@@ -1,4 +1,4 @@
-namespace IvyCommandCenter.Models;
+namespace Ivy.CommandCenter.Models;
 
 public class VaultData
 {

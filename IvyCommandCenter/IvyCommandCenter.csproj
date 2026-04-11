@@ -7,9 +7,9 @@
     <UserSecretsId>703fa5b6-023f-4086-9b19-17b2d61bb2c5</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="Ivy.CommandCenter.Tests" />
+    <PackageReference Include="Ivy" Version="*" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Ivy" Version="*" />
+    <ProjectReference Include="../src/Ivy.CommandCenter/Ivy.CommandCenter.csproj" />
   </ItemGroup>
 </Project>

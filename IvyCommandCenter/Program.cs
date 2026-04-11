@@ -1,6 +1,6 @@
 using Ivy;
 using Microsoft.Extensions.DependencyInjection;
-using IvyCommandCenter.Services;
+using Ivy.CommandCenter.Services;
 
 var server = new Server();
 server.UseHotReload();

@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
-using IvyCommandCenter.Helpers;
+using Ivy.CommandCenter.Helpers;
 
-namespace IvyCommandCenter.Models;
+namespace Ivy.CommandCenter.Models;
 
 public enum ResourceType
 {

@@ -1,4 +1,4 @@
-namespace IvyCommandCenter.Helpers;
+namespace Ivy.CommandCenter.Helpers;
 
 public enum MaskPosition { Prefix, Suffix }
 
