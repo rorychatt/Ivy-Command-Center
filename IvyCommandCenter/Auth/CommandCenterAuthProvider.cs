@@ -6,7 +6,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace IvyCommandCenter.Auth;
 
-public class CommandCenterAuthProvider(IConfiguration configuration, UserService userService)
+public class CommandCenterAuthProvider(IConfiguration configuration, IUserService userService)
     : BasicAuthTokenHandler(configuration), IAuthProvider
 {
     public Task<AuthToken?> LoginAsync(IAuthSession authSession, string email, string password, CancellationToken cancellationToken)
