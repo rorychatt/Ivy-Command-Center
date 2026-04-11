@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Ivy.CommandCenter.Models;
 
@@ -8,13 +9,15 @@ public class KeyVaultService : IKeyVaultService
 {
     private readonly IVaultStore _store;
     private readonly IEncryptionService _encryption;
+    private readonly ILogger<KeyVaultService>? _logger;
     private VaultData _data;
     private readonly object _lock = new();
 
-    public KeyVaultService(IVaultStore store, IEncryptionService encryption)
+    public KeyVaultService(IVaultStore store, IEncryptionService encryption, ILogger<KeyVaultService>? logger = null)
     {
         _store = store;
         _encryption = encryption;
+        _logger = logger;
         _data = _store.Load();
         SeedDefaults();
     }
@@ -201,6 +204,20 @@ public class KeyVaultService : IKeyVaultService
             && _data.Users[0].DisplayName == "Administrator";
     }
 
+    public bool NeedsSetup()
+    {
+        lock (_lock) { return !_data.SetupCompleted; }
+    }
+
+    public void CompleteSetup()
+    {
+        lock (_lock)
+        {
+            _data.SetupCompleted = true;
+            Save();
+        }
+    }
+
     public void RotateEncryptionKey()
     {
         lock (_lock)
@@ -272,6 +289,11 @@ public class KeyVaultService : IKeyVaultService
             var user = _data.Users.FirstOrDefault(u => u.Id == id);
             return user is not null ? user with { RoleNames = [.. user.RoleNames] } : null;
         }
+    }
+
+    public User? GetUserByUsername(string username)
+    {
+        lock (_lock) { return _data.Users.FirstOrDefault(u => u.Username.Equals(username, StringComparison.OrdinalIgnoreCase)); }
     }
 
     public void AddUser(User user)
@@ -389,7 +411,10 @@ public class KeyVaultService : IKeyVaultService
                 IsBuiltIn = true
             });
         }
-        catch (InvalidOperationException) { }
+        catch (InvalidOperationException)
+        {
+            _logger?.LogDebug("Default role 'Admin' already exists, skipping seed");
+        }
 
         try
         {
@@ -400,6 +425,9 @@ public class KeyVaultService : IKeyVaultService
                 RoleNames = ["Admin"]
             });
         }
-        catch (InvalidOperationException) { }
+        catch (InvalidOperationException)
+        {
+            _logger?.LogDebug("Default user 'admin' already exists, skipping seed");
+        }
     }
 }
