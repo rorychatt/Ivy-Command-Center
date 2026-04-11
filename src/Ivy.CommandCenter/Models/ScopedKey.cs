@@ -4,7 +4,7 @@ using Ivy.CommandCenter.Helpers;
 
 namespace Ivy.CommandCenter.Models;
 
-public class ScopedKey
+public record ScopedKey
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
 

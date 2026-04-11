@@ -26,7 +26,8 @@ public class UserServiceTests : IDisposable
                 ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
-        _userService = new UserService(_vault, config);
+        var scopedKeyService = new ScopedKeyService(_vault, null!, config);
+        _userService = new UserService(_vault, config, scopedKeyService);
     }
 
     public void Dispose()
@@ -176,6 +177,19 @@ public class UserServiceTests : IDisposable
             _userService.DeleteUser(admin.Id));
 
         Assert.Contains("last user with Admin role", ex.Message);
+    }
+
+    [Fact]
+    public void DeleteUser_WithUserParameter_SkipsLookup()
+    {
+        var user = _userService.CreateUser("deletetest", null, null, ["Admin"]);
+
+        // Delete using the pre-fetched user object
+        _userService.DeleteUser(user.Id, user);
+
+        // Verify user is actually deleted
+        var remaining = _vault.GetUsers().Where(u => u.Id == user.Id);
+        Assert.Empty(remaining);
     }
 
     [Fact]

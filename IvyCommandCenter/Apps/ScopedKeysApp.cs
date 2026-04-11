@@ -29,6 +29,9 @@ public class ScopedKeysApp : ViewBase
         var showCreate = UseState(false);
         var copiedTokenId = UseState<string?>(null);
         var showTokenFor = UseState<string?>(null);
+        var showReEncrypt = UseState(false);
+        var reEncryptKeyId = UseState<string?>(null);
+        var reEncryptValue = UseState("");
 
         var scopedKeys = vault.GetScopedKeys();
 
@@ -107,8 +110,16 @@ public class ScopedKeysApp : ViewBase
                                             "Confirm Delete", confirmLabel: "Delete", destructive: true)
                                 ).Gap(2).AlignContent(Align.Center),
                                 scopedKey.DecryptionFailed
-                                    ? new Callout("Decryption failed — this token could not be read.")
-                                        .Variant(CalloutVariant.Warning)
+                                    ? Layout.Horizontal(
+                                        new Callout("Decryption failed — this token could not be read.")
+                                            .Variant(CalloutVariant.Warning),
+                                        new Button("Re-encrypt", onClick: _ =>
+                                        {
+                                            reEncryptKeyId.Set(scopedKey.Id);
+                                            reEncryptValue.Set("");
+                                            showReEncrypt.Set(true);
+                                        }).Icon(Icons.RefreshCw).Variant(ButtonVariant.Warning)
+                                    ).Gap(2).AlignContent(Align.Center)
                                     : null
                             )
                         );
@@ -117,6 +128,33 @@ public class ScopedKeysApp : ViewBase
 
             showCreate.Value
                 ? new CreateScopedKeyDialog(showCreate, vault, scopedKeyService, client, refreshToken)
+                : null,
+
+            showReEncrypt.Value
+                ? Layout.Vertical(
+                    Text.Muted($"Enter the original plaintext token for '{vault.GetScopedKey(reEncryptKeyId.Value!)?.Label ?? "Unknown"}'. It will be re-encrypted with the current encryption key."),
+                    reEncryptValue.ToTextInput().WithField().Label("Token")
+                ).ToForm("Re-encrypt")
+                    .OnSubmit(async _ =>
+                    {
+                        var existing = vault.GetScopedKey(reEncryptKeyId.Value!);
+                        if (existing is not null)
+                        {
+                            existing.Token = reEncryptValue.Value;
+                            vault.UpdateScopedKey(existing);
+                            client.Toast($"Token for '{existing.Label}' re-encrypted successfully.", "Scoped Keys");
+                        }
+                        else
+                        {
+                            client.Toast("Scoped key not found — it may have been deleted.", "Scoped Keys");
+                        }
+                        showReEncrypt.Set(false);
+                        reEncryptKeyId.Set(null);
+                        reEncryptValue.Set("");
+                        refreshToken.Refresh();
+                        await Task.CompletedTask;
+                    })
+                    .ToDialog(showReEncrypt, "Re-encrypt Token")
                 : null
         ).Gap(4).Padding(6);
     }
