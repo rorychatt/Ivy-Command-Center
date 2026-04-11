@@ -14,11 +14,13 @@ server.Services.AddSingleton(new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate 
 server.AddAppsFromAssembly();
 server.UseAppShell(new AppShellSettings().UseTabs(preventDuplicates: true));
 
-// Check key rotation policy on startup
-var sp = server.Services.BuildServiceProvider();
-KeyRotationCheckService.CheckAndRotate(
-    sp.GetRequiredService<EncryptionService>(),
-    sp.GetRequiredService<KeyVaultService>(),
-    sp.GetRequiredService<KeyRotationPolicy>());
+// Check key rotation policy on startup (using real DI container, not a duplicate)
+server.UseWebApplication(app =>
+{
+    KeyRotationCheckService.CheckAndRotate(
+        app.Services.GetRequiredService<EncryptionService>(),
+        app.Services.GetRequiredService<KeyVaultService>(),
+        app.Services.GetRequiredService<KeyRotationPolicy>());
+});
 
 await server.RunAsync();
