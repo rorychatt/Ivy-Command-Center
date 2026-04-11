@@ -233,36 +233,40 @@ public class KeyVaultService : IKeyVaultService
         var oldKey = _encryption.RotateKey();
         progress?.Report("Encryption key rotated. Re-encrypting vault entries...");
 
-        var masterKeys = _data.MasterKeys.ToList();
-        var scopedKeys = _data.ScopedKeys.ToList();
-        var total = masterKeys.Count(k => !string.IsNullOrEmpty(k.EncryptedValue))
-                  + scopedKeys.Count(k => !string.IsNullOrEmpty(k.EncryptedToken));
-        var count = 0;
-
         await Task.Run(() =>
         {
-            foreach (var key in masterKeys)
+            lock (_lock)
             {
-                if (!string.IsNullOrEmpty(key.EncryptedValue))
+                var masterKeys = _data.MasterKeys.ToList();
+                var scopedKeys = _data.ScopedKeys.ToList();
+                var total = masterKeys.Count(k => !string.IsNullOrEmpty(k.EncryptedValue))
+                          + scopedKeys.Count(k => !string.IsNullOrEmpty(k.EncryptedToken));
+                var count = 0;
+
+                foreach (var key in masterKeys)
                 {
-                    key.EncryptedValue = _encryption.ReEncrypt(key.EncryptedValue, oldKey);
-                    count++;
-                    progress?.Report($"Re-encrypted {count}/{total} entries...");
+                    if (!string.IsNullOrEmpty(key.EncryptedValue))
+                    {
+                        key.EncryptedValue = _encryption.ReEncrypt(key.EncryptedValue, oldKey);
+                        count++;
+                        progress?.Report($"Re-encrypted {count}/{total} entries...");
+                    }
                 }
-            }
-            foreach (var key in scopedKeys)
-            {
-                if (!string.IsNullOrEmpty(key.EncryptedToken))
+                foreach (var key in scopedKeys)
                 {
-                    key.EncryptedToken = _encryption.ReEncrypt(key.EncryptedToken, oldKey);
-                    count++;
-                    progress?.Report($"Re-encrypted {count}/{total} entries...");
+                    if (!string.IsNullOrEmpty(key.EncryptedToken))
+                    {
+                        key.EncryptedToken = _encryption.ReEncrypt(key.EncryptedToken, oldKey);
+                        count++;
+                        progress?.Report($"Re-encrypted {count}/{total} entries...");
+                    }
                 }
+
+                Save();
             }
         });
 
-        Save();
-        progress?.Report($"Done. {count} entries re-encrypted successfully.");
+        progress?.Report($"Done. Re-encryption completed successfully.");
     }
 
     private static string GenerateToken()
