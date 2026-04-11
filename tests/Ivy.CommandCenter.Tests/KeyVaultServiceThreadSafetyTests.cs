@@ -70,6 +70,64 @@ public class KeyVaultServiceThreadSafetyTests
     }
 
     [Fact]
+    public async Task RotateEncryptionKeyAsync_ConcurrentReads_NoCorruption()
+    {
+        var store = new InMemoryVaultStore();
+        var svc = new KeyVaultService(store, DummyEncryption);
+
+        // Seed several master keys and scoped keys
+        for (var i = 0; i < 10; i++)
+        {
+            svc.AddMasterKey(new MasterKey { Name = $"MK-{i}", Value = $"secret-{i}" });
+        }
+
+        var masterKeyIds = svc.GetMasterKeys().Select(k => k.Id).ToList();
+        foreach (var mkId in masterKeyIds)
+        {
+            svc.AddScopedKey(new ScopedKey { MasterKeyId = mkId, Label = $"Scope-{mkId}" });
+        }
+
+        using var cts = new CancellationTokenSource();
+        var exceptions = new System.Collections.Concurrent.ConcurrentBag<Exception>();
+
+        // Start concurrent reads in a tight loop
+        var readTask = Task.Run(() =>
+        {
+            while (!cts.Token.IsCancellationRequested)
+            {
+                try
+                {
+                    var keys = svc.GetMasterKeys();
+                    Assert.NotNull(keys);
+                    var scoped = svc.GetScopedKeys();
+                    Assert.NotNull(scoped);
+                }
+                catch (Exception ex)
+                {
+                    exceptions.Add(ex);
+                }
+            }
+        });
+
+        // Run rotation
+        await svc.RotateEncryptionKeyAsync();
+
+        // Stop the reader
+        cts.Cancel();
+        await readTask;
+
+        // No exceptions during concurrent access
+        Assert.Empty(exceptions);
+
+        // All keys are still readable after rotation
+        var finalMasterKeys = svc.GetMasterKeys();
+        Assert.Equal(10, finalMasterKeys.Count);
+
+        var finalScopedKeys = svc.GetScopedKeys();
+        Assert.Equal(10, finalScopedKeys.Count);
+    }
+
+    [Fact]
     public void GetMasterKeys_ReturnsDefensiveCopy()
     {
         var store = new InMemoryVaultStore();

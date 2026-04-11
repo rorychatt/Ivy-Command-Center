@@ -34,7 +34,7 @@ public class CommandCenterAuthProviderTests : IDisposable
         var vaultPath = Path.Combine(_tempDir, "vault.json");
         var store = new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, vaultPath);
         _vault = new KeyVaultService(store, encryption);
-        var scopedKeyService = new ScopedKeyService(_vault, null!);
+        var scopedKeyService = new ScopedKeyService(_vault, null!, config);
         _userService = new UserService(_vault, config, scopedKeyService);
         _authProvider = new CommandCenterAuthProvider(config, _userService);
     }
