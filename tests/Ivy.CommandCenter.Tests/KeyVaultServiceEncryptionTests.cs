@@ -225,22 +225,23 @@ public class KeyVaultServiceEncryptionTests : IDisposable
     [Fact]
     public void RotateEncryptionKey_BackupKeyFile_Created()
     {
-        // Create a key file in the temp dir to simulate disk-based rotation
         var keyPath = Path.Combine(_tempDir, ".vault-key");
+        var metaPath = keyPath + ".meta";
         var originalKey = RandomNumberGenerator.GetBytes(32);
         File.WriteAllText(keyPath, Convert.ToBase64String(originalKey));
 
-        // Use the production constructor path by creating EncryptionService with the key
-        // For this test, we just verify that RotateKey creates the backup
-        var svc = new EncryptionService(originalKey);
+        var svc = new EncryptionService(originalKey, keyPath, metaPath);
         svc.RotateKey();
 
         var backupPath = keyPath + ".bak";
-        // The backup is written to the default KeyPath location (~/.ivy-command-center/.vault-key.bak)
-        // In this unit test context, RotateKey writes to the static KeyPath.
-        // Verify the key actually changed by encrypting/decrypting
-        var plaintext = "verify-rotation";
-        var encrypted = svc.Encrypt(plaintext);
-        Assert.Equal(plaintext, svc.Decrypt(encrypted));
+        Assert.True(File.Exists(backupPath), "Backup key file should be created");
+
+        // Verify the backup contains the original key
+        var backupContent = File.ReadAllText(backupPath).Trim();
+        Assert.Equal(Convert.ToBase64String(originalKey), backupContent);
+
+        // Verify the key file contains the new (rotated) key, different from original
+        var newKeyContent = File.ReadAllText(keyPath).Trim();
+        Assert.NotEqual(Convert.ToBase64String(originalKey), newKeyContent);
     }
 }

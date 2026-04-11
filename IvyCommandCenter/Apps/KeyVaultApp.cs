@@ -119,14 +119,21 @@ public class KeyVaultApp : ViewBase
                 ? createForm.Value.ToForm("Create Key")
                     .OnSubmit(async model =>
                     {
-                        vault.AddMasterKey(new MasterKey
+                        try
                         {
-                            Name = model.Name,
-                            Provider = model.Provider,
-                            ResourceType = model.ResourceType,
-                            Value = model.Value
-                        });
-                        client.Toast($"Key '{model.Name}' created.", "Key Vault");
+                            vault.AddMasterKey(new MasterKey
+                            {
+                                Name = model.Name,
+                                Provider = model.Provider,
+                                ResourceType = model.ResourceType,
+                                Value = model.Value
+                            });
+                            client.Toast($"Key '{model.Name}' created.", "Key Vault");
+                        }
+                        catch (InvalidOperationException ex)
+                        {
+                            client.Toast($"Failed to create key: {ex.Message}", "Key Vault");
+                        }
                         showCreate.Set(false);
                         createForm.Set(new MasterKeyForm());
                         refreshToken.Refresh();
