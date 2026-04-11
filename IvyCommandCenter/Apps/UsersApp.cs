@@ -79,7 +79,7 @@ public class UsersApp : ViewBase
                                         {
                                             try
                                             {
-                                                userService.DeleteUser(user.Id);
+                                                userService.DeleteUser(user.Id, user);
                                                 client.Toast($"User '{user.Username}' deleted.", "Users");
                                                 refreshToken.Refresh();
                                             }

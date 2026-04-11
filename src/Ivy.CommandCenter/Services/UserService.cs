@@ -177,9 +177,9 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
         vault.UpdateUser(user);
     }
 
-    public void DeleteUser(string userId)
+    public void DeleteUser(string userId, User? user = null)
     {
-        var user = vault.GetUser(userId)
+        user ??= vault.GetUser(userId)
             ?? throw new ArgumentException($"User '{userId}' not found.");
 
         // Prevent deleting the last user with Admin role
