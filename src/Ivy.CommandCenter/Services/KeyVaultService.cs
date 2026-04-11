@@ -17,6 +17,8 @@ public class KeyVaultService : IKeyVaultService
     private Dictionary<string, int> _scopedKeyLabelIndex = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, int> _masterKeyIdIndex = new();
     private Dictionary<string, int> _resourceIdIndex = new();
+    private Dictionary<string, int> _userIdIndex = new();
+    private Dictionary<string, int> _roleIdIndex = new();
 
     public KeyVaultService(IVaultStore store, IEncryptionService encryption, ILogger<KeyVaultService>? logger = null)
     {
@@ -27,9 +29,13 @@ public class KeyVaultService : IKeyVaultService
         RebuildMasterKeyIdIndex();
         RebuildResourceIdIndex();
         RebuildScopedKeyIndexes();
+        RebuildUserIdIndex();
+        RebuildRoleIdIndex();
         SeedDefaults();
         RebuildMasterKeyIdIndex();
         RebuildResourceIdIndex();
+        RebuildUserIdIndex();
+        RebuildRoleIdIndex();
     }
 
     internal KeyVaultService(IEncryptionService encryption, string vaultDir, string vaultPath, ILogger<KeyVaultService>? logger = null)
@@ -368,6 +374,20 @@ public class KeyVaultService : IKeyVaultService
             _resourceIdIndex[_data.Resources[i].Id] = i;
     }
 
+    private void RebuildUserIdIndex()
+    {
+        _userIdIndex.Clear();
+        for (var i = 0; i < _data.Users.Count; i++)
+            _userIdIndex[_data.Users[i].Id] = i;
+    }
+
+    private void RebuildRoleIdIndex()
+    {
+        _roleIdIndex.Clear();
+        for (var i = 0; i < _data.Roles.Count; i++)
+            _roleIdIndex[_data.Roles[i].Id] = i;
+    }
+
     private void Save()
     {
         _store.Save(_data);
@@ -384,8 +404,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var user = _data.Users.FirstOrDefault(u => u.Id == id);
-            return user is not null ? user with { RoleNames = [.. user.RoleNames] } : null;
+            if (!_userIdIndex.TryGetValue(id, out var idx))
+                return null;
+            var user = _data.Users[idx];
+            return user with { RoleNames = [.. user.RoleNames] };
         }
     }
 
@@ -398,11 +420,12 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            if (_data.Users.Any(u => u.Id == user.Id))
+            if (_userIdIndex.ContainsKey(user.Id))
                 throw new InvalidOperationException($"A user with ID '{user.Id}' already exists.");
             if (_data.Users.Any(u => u.Username.Equals(user.Username, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException($"A user with username '{user.Username}' already exists.");
             _data.Users.Add(user);
+            _userIdIndex[user.Id] = _data.Users.Count - 1;
             Save();
         }
     }
@@ -411,12 +434,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var index = _data.Users.FindIndex(u => u.Id == user.Id);
-            if (index >= 0)
-            {
-                _data.Users[index] = user;
-                Save();
-            }
+            if (!_userIdIndex.TryGetValue(user.Id, out var index))
+                return;
+            _data.Users[index] = user;
+            Save();
         }
     }
 
@@ -424,7 +445,11 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            _data.Users.RemoveAll(u => u.Id == id);
+            if (_userIdIndex.TryGetValue(id, out var idx))
+            {
+                _data.Users.RemoveAt(idx);
+                RebuildUserIdIndex();
+            }
             Save();
         }
     }
@@ -440,8 +465,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var role = _data.Roles.FirstOrDefault(r => r.Id == id);
-            return role is not null ? role with { Permissions = role.Permissions.Select(p => p with { }).ToList() } : null;
+            if (!_roleIdIndex.TryGetValue(id, out var idx))
+                return null;
+            var role = _data.Roles[idx];
+            return role with { Permissions = role.Permissions.Select(p => p with { }).ToList() };
         }
     }
 
@@ -458,11 +485,12 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            if (_data.Roles.Any(r => r.Id == role.Id))
+            if (_roleIdIndex.ContainsKey(role.Id))
                 throw new InvalidOperationException($"A role with ID '{role.Id}' already exists.");
             if (_data.Roles.Any(r => r.Name.Equals(role.Name, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException($"A role with name '{role.Name}' already exists.");
             _data.Roles.Add(role);
+            _roleIdIndex[role.Id] = _data.Roles.Count - 1;
             Save();
         }
     }
@@ -471,12 +499,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var index = _data.Roles.FindIndex(r => r.Id == role.Id);
-            if (index >= 0)
-            {
-                _data.Roles[index] = role;
-                Save();
-            }
+            if (!_roleIdIndex.TryGetValue(role.Id, out var index))
+                return;
+            _data.Roles[index] = role;
+            Save();
         }
     }
 
@@ -484,15 +510,17 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var role = _data.Roles.FirstOrDefault(r => r.Id == id);
-            if (role is null) return;
+            if (!_roleIdIndex.TryGetValue(id, out var idx))
+                return;
 
+            var role = _data.Roles[idx];
             foreach (var user in _data.Users)
             {
                 user.RoleNames.Remove(role.Name);
             }
 
-            _data.Roles.RemoveAll(r => r.Id == id);
+            _data.Roles.RemoveAt(idx);
+            RebuildRoleIdIndex();
             Save();
         }
     }
