@@ -2,7 +2,7 @@ using IvyCommandCenter.Models;
 
 namespace IvyCommandCenter.Services;
 
-public class UserService(KeyVaultService vault)
+public class UserService(IKeyVaultService vault)
 {
     public User CreateUser(string username, string? displayName, string? email, List<string> roleNames)
     {
@@ -94,6 +94,32 @@ public class UserService(KeyVaultService vault)
             return true;
 
         return false;
+    }
+
+    public void DeactivateUser(string userId, User? user = null)
+    {
+        user ??= vault.GetUser(userId)
+            ?? throw new ArgumentException($"User '{userId}' not found.");
+
+        user.IsActive = false;
+        vault.UpdateUser(user);
+
+        // Revoke all scoped keys created by this user
+        var scopedKeys = vault.GetScopedKeys()
+            .Where(k => k.CreatedByUserId == userId && !k.IsRevoked);
+        foreach (var key in scopedKeys)
+        {
+            vault.RevokeScopedKey(key.Id);
+        }
+    }
+
+    public void ReactivateUser(string userId, User? user = null)
+    {
+        user ??= vault.GetUser(userId)
+            ?? throw new ArgumentException($"User '{userId}' not found.");
+
+        user.IsActive = true;
+        vault.UpdateUser(user);
     }
 
     public void DeleteUser(string userId)

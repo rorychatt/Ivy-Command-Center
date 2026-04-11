@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using IvyCommandCenter.Helpers;
 
 namespace IvyCommandCenter.Models;
 
@@ -32,7 +33,5 @@ public class ScopedKey
 
     public bool IsActive => !IsRevoked && !IsExpired;
 
-    public string MaskedToken => Token.Length > 4
-        ? Token[..4] + new string('*', Token.Length - 4)
-        : new string('*', Token.Length);
+    public string MaskedToken => TokenMasking.Mask(Token, position: MaskPosition.Prefix);
 }
