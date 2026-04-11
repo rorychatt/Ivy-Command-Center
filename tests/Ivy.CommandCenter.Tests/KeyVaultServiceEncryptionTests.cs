@@ -150,6 +150,63 @@ public class KeyVaultServiceEncryptionTests : IDisposable
     }
 
     [Fact]
+    public async Task RotateEncryptionKeyAsync_AllEntries_ReEncrypted()
+    {
+        var svc = CreateService();
+
+        var mk1 = new MasterKey { Name = "Key1", Provider = "AWS", Value = "secret-value-1" };
+        var mk2 = new MasterKey { Name = "Key2", Provider = "Azure", Value = "secret-value-2" };
+        svc.AddMasterKey(mk1);
+        svc.AddMasterKey(mk2);
+
+        var sk1 = new ScopedKey { MasterKeyId = mk1.Id, Label = "Scope1" };
+        var sk2 = new ScopedKey { MasterKeyId = mk2.Id, Label = "Scope2" };
+        svc.AddScopedKey(sk1);
+        svc.AddScopedKey(sk2);
+
+        var token1 = svc.GetScopedKey(sk1.Id)!.Token;
+        var token2 = svc.GetScopedKey(sk2.Id)!.Token;
+
+        // Rotate using async variant
+        await svc.RotateEncryptionKeyAsync();
+
+        // Reload with the same encryption service (which now has the new key)
+        var svc2 = new KeyVaultService(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath), _encryption);
+
+        // All master key values should round-trip
+        Assert.Equal("secret-value-1", svc2.GetMasterKey(mk1.Id)!.Value);
+        Assert.Equal("secret-value-2", svc2.GetMasterKey(mk2.Id)!.Value);
+
+        // All scoped key tokens should round-trip
+        Assert.Equal(token1, svc2.GetScopedKey(sk1.Id)!.Token);
+        Assert.Equal(token2, svc2.GetScopedKey(sk2.Id)!.Token);
+    }
+
+    [Fact]
+    public async Task RotateEncryptionKeyAsync_ReportsProgress()
+    {
+        var svc = CreateService();
+
+        var mk = new MasterKey { Name = "Key1", Provider = "AWS", Value = "secret-1" };
+        svc.AddMasterKey(mk);
+
+        var sk = new ScopedKey { MasterKeyId = mk.Id, Label = "Scope1" };
+        svc.AddScopedKey(sk);
+
+        var messages = new List<string>();
+        var progress = new Progress<string>(msg => messages.Add(msg));
+
+        await svc.RotateEncryptionKeyAsync(progress);
+
+        // Allow Progress<T> callbacks to complete (they post to SynchronizationContext)
+        await Task.Delay(100);
+
+        Assert.Contains(messages, m => m.Contains("Encryption key rotated"));
+        Assert.Contains(messages, m => m.Contains("Re-encrypted"));
+        Assert.Contains(messages, m => m.Contains("Done."));
+    }
+
+    [Fact]
     public void RotateEncryptionKey_BackupKeyFile_Created()
     {
         // Create a key file in the temp dir to simulate disk-based rotation

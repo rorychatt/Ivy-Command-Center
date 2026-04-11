@@ -132,6 +132,43 @@ public class KeyVaultService : IKeyVaultService
         Save();
     }
 
+    public async Task RotateEncryptionKeyAsync(IProgress<string>? progress = null)
+    {
+        var oldKey = _encryption.RotateKey();
+        progress?.Report("Encryption key rotated. Re-encrypting vault entries...");
+
+        var masterKeys = _data.MasterKeys.ToList();
+        var scopedKeys = _data.ScopedKeys.ToList();
+        var total = masterKeys.Count(k => !string.IsNullOrEmpty(k.EncryptedValue))
+                  + scopedKeys.Count(k => !string.IsNullOrEmpty(k.EncryptedToken));
+        var count = 0;
+
+        await Task.Run(() =>
+        {
+            foreach (var key in masterKeys)
+            {
+                if (!string.IsNullOrEmpty(key.EncryptedValue))
+                {
+                    key.EncryptedValue = _encryption.ReEncrypt(key.EncryptedValue, oldKey);
+                    count++;
+                    progress?.Report($"Re-encrypted {count}/{total} entries...");
+                }
+            }
+            foreach (var key in scopedKeys)
+            {
+                if (!string.IsNullOrEmpty(key.EncryptedToken))
+                {
+                    key.EncryptedToken = _encryption.ReEncrypt(key.EncryptedToken, oldKey);
+                    count++;
+                    progress?.Report($"Re-encrypted {count}/{total} entries...");
+                }
+            }
+        });
+
+        Save();
+        progress?.Report($"Done. {count} entries re-encrypted successfully.");
+    }
+
     private static string GenerateToken()
     {
         var bytes = RandomNumberGenerator.GetBytes(32);

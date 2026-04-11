@@ -27,6 +27,7 @@ public interface IKeyVaultService
 
     // Encryption
     void RotateEncryptionKey();
+    Task RotateEncryptionKeyAsync(IProgress<string>? progress = null);
 
     // User CRUD
     List<User> GetUsers();
