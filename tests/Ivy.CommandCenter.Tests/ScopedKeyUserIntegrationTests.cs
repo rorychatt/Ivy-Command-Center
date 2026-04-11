@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
 using Microsoft.Extensions.Configuration;
@@ -29,7 +30,7 @@ public class ScopedKeyUserIntegrationTests : IDisposable
             })
             .Build();
         var cacheInvalidator = new DeferredCacheInvalidator();
-        _userService = new UserService(_vault, config, cacheInvalidator);
+        _userService = new UserService(_vault, config, cacheInvalidator, Options.Create(new PasswordPolicyOptions()));
         _scopedKeyService = new ScopedKeyService(_vault, _userService);
         cacheInvalidator.Target = _scopedKeyService;
 
