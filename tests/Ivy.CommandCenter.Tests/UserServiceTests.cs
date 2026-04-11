@@ -593,21 +593,21 @@ public class UserServiceTests : IDisposable
     [Fact]
     public void ChangeOwnPassword_CorrectCurrentPassword_UpdatesHash()
     {
-        _userService.CreateUser("testuser", "Test", null, ["Admin"], "oldpass1");
+        _userService.CreateUser("testuser", "Test", null, ["Admin"], "OldPass123!");
 
-        _userService.ChangeOwnPassword("testuser", "oldpass1", "newpass1");
+        _userService.ChangeOwnPassword("testuser", "OldPass123!", "NewPass456!");
 
-        Assert.True(_userService.VerifyPassword("testuser", "newpass1"));
-        Assert.False(_userService.VerifyPassword("testuser", "oldpass1"));
+        Assert.True(_userService.VerifyPassword("testuser", "NewPass456!"));
+        Assert.False(_userService.VerifyPassword("testuser", "OldPass123!"));
     }
 
     [Fact]
     public void ChangeOwnPassword_WrongCurrentPassword_ThrowsArgumentException()
     {
-        _userService.CreateUser("testuser", "Test", null, ["Admin"], "oldpass1");
+        _userService.CreateUser("testuser", "Test", null, ["Admin"], "OldPass123!");
 
         var ex = Assert.Throws<ArgumentException>(() =>
-            _userService.ChangeOwnPassword("testuser", "wrongpass", "newpass1"));
+            _userService.ChangeOwnPassword("testuser", "WrongPass1!", "NewPass456!"));
 
         Assert.Contains("incorrect", ex.Message);
     }

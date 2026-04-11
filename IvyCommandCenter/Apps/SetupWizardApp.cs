@@ -31,6 +31,10 @@ public class SetupWizardApp : ViewBase
             return Callout.Warning("No admin user found. Please contact support.", "Setup Error");
         }
 
+        var validation = !string.IsNullOrEmpty(newPassword.Value)
+            ? userService.ValidatePassword(newPassword.Value)
+            : null;
+
         return Layout.Vertical(
             Text.H2("Welcome to Ivy Command Center"),
             Callout.Warning(
@@ -39,9 +43,15 @@ public class SetupWizardApp : ViewBase
             new Card(
                 Layout.Vertical(
                     Text.H3("Change Admin Password"),
-                    Text.Muted("Password must be at least 8 characters and cannot be \"admin\"."),
                     newPassword.ToPasswordInput().WithField().Label("New Password"),
                     confirmPassword.ToPasswordInput().WithField().Label("Confirm Password"),
+                    validation != null && !validation.IsValid
+                        ? Layout.Vertical(
+                              validation.Errors.Select(e => (object)Text.Muted($"- {e}")).ToArray()
+                          ).Gap(1)
+                        : validation != null
+                            ? Text.Muted("Password meets all requirements.")
+                            : null,
                     error.Value is not null
                         ? Callout.Error(error.Value, "Validation Error")
                         : null,
@@ -53,29 +63,24 @@ public class SetupWizardApp : ViewBase
                             return;
                         }
 
-                        if (newPassword.Value == "admin")
-                        {
-                            error.Set("Password cannot be \"admin\".");
-                            return;
-                        }
-
-                        if (newPassword.Value.Length < 8)
-                        {
-                            error.Set("Password must be at least 8 characters.");
-                            return;
-                        }
-
                         if (newPassword.Value != confirmPassword.Value)
                         {
                             error.Set("Passwords do not match.");
                             return;
                         }
 
-                        userService.SetPassword(admin.Id, newPassword.Value);
-                        vault.CompleteSetup();
-                        error.Set(null);
-                        completed.Set(true);
-                        client.Toast("Admin password changed successfully.", "Setup");
+                        try
+                        {
+                            userService.SetPassword(admin.Id, newPassword.Value);
+                            vault.CompleteSetup();
+                            error.Set(null);
+                            completed.Set(true);
+                            client.Toast("Admin password changed successfully.", "Setup");
+                        }
+                        catch (ArgumentException ex)
+                        {
+                            error.Set(ex.Message);
+                        }
                     }).Variant(ButtonVariant.Primary).Icon(Icons.Check)
                 ).Gap(4)
             )

@@ -310,6 +310,10 @@ public class ChangePasswordDialog(
         var confirmPassword = UseState("");
         var isOpen = UseState(true);
 
+        var validation = !string.IsNullOrEmpty(newPassword.Value)
+            ? userService.ValidatePassword(newPassword.Value)
+            : null;
+
         return Layout.Vertical(
             Layout.Vertical(
                 Text.Label("New Password"),
@@ -320,6 +324,14 @@ public class ChangePasswordDialog(
                 Text.Label("Confirm Password"),
                 confirmPassword.ToPasswordInput("Confirm new password")
             ).Gap(1),
+
+            validation != null && !validation.IsValid
+                ? Layout.Vertical(
+                      validation.Errors.Select(e => (object)Text.Muted($"- {e}")).ToArray()
+                  ).Gap(1)
+                : validation != null
+                    ? Text.Muted("Password meets all requirements.")
+                    : null,
 
             new Button("Change Password", onClick: _ =>
             {
