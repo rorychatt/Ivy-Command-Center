@@ -223,6 +223,43 @@ public class KeyVaultServiceEncryptionTests : IDisposable
     }
 
     [Fact]
+    public void ReEncryptFailedKey_SavesWithCurrentDek()
+    {
+        // Create a key with the original encryption
+        var svc = CreateService();
+        var mk = new MasterKey { Name = "TestKey", Provider = "AWS", Value = "my-secret" };
+        svc.AddMasterKey(mk);
+
+        // Rotate the DEK so the key becomes DecryptionFailed on next load
+        svc.RotateEncryptionKey();
+
+        // Load with a WRONG key to simulate decryption failure
+        var wrongKey = RandomNumberGenerator.GetBytes(32);
+        var wrongEncryption = new EncryptionService(wrongKey);
+        var failedSvc = new KeyVaultService(
+            new JsonFileVaultStore(wrongEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath),
+            wrongEncryption);
+
+        var failedKey = failedSvc.GetMasterKey(mk.Id);
+        Assert.NotNull(failedKey);
+        Assert.True(failedKey!.DecryptionFailed);
+        Assert.Equal("", failedKey.Value);
+
+        // Simulate re-encrypt: user enters the original plaintext value
+        failedKey.Value = "my-secret";
+        failedSvc.UpdateMasterKey(failedKey);
+
+        // Reload and verify it round-trips with the wrong-key encryption (now the current DEK)
+        var reloadedSvc = new KeyVaultService(
+            new JsonFileVaultStore(wrongEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath),
+            wrongEncryption);
+        var reloadedKey = reloadedSvc.GetMasterKey(mk.Id);
+        Assert.NotNull(reloadedKey);
+        Assert.False(reloadedKey!.DecryptionFailed);
+        Assert.Equal("my-secret", reloadedKey.Value);
+    }
+
+    [Fact]
     public void RotateEncryptionKey_BackupKeyFile_Created()
     {
         var keyPath = Path.Combine(_tempDir, ".vault-key");
