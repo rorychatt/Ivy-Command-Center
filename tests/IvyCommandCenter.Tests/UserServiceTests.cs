@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
 
@@ -13,7 +14,9 @@ public class UserServiceTests : IDisposable
     {
         _tempDir = Path.Combine(Path.GetTempPath(), $"icc-test-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_tempDir);
-        _vault = new KeyVaultService(_tempDir);
+        var encryption = new EncryptionService(RandomNumberGenerator.GetBytes(32));
+        var vaultPath = Path.Combine(_tempDir, "vault.json");
+        _vault = new KeyVaultService(encryption, _tempDir, vaultPath);
         _userService = new UserService(_vault);
     }
 

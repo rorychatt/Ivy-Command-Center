@@ -4,6 +4,7 @@ using IvyCommandCenter.Services;
 
 var server = new Server();
 server.UseHotReload();
+server.Services.AddSingleton<EncryptionService>();
 server.Services.AddSingleton<KeyVaultService>();
 server.Services.AddSingleton<ScopedKeyService>();
 server.Services.AddSingleton<PermissionService>();

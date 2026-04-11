@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Ivy.CommandCenter.Tests" />
+    <InternalsVisibleTo Include="IvyCommandCenter.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Ivy" Version="*" />
   </ItemGroup>
 </Project>
