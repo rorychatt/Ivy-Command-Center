@@ -169,6 +169,15 @@ public class KeyVaultService : IKeyVaultService
         }
     }
 
+    public ScopedKey? GetScopedKeyByLabel(string label)
+    {
+        lock (_lock)
+        {
+            var key = _data.ScopedKeys.FirstOrDefault(s => s.Label.Equals(label, StringComparison.OrdinalIgnoreCase));
+            return key is not null ? key with { Permissions = key.Permissions.Select(p => p with { }).ToList() } : null;
+        }
+    }
+
     public void AddScopedKey(ScopedKey scopedKey)
     {
         lock (_lock)
