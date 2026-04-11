@@ -236,6 +236,20 @@ public class KeyVaultServiceWithMockStoreTests
     }
 
     [Fact]
+    public void GetMasterKeyByName_Returns_Defensive_Copy()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        svc.AddMasterKey(new MasterKey { Id = "mk2", Name = "NamedKey", Provider = "AWS", Value = "secret" });
+
+        var copy = svc.GetMasterKeyByName("NamedKey")!;
+        copy.Name = "Mutated";
+
+        var original = svc.GetMasterKeyByName("NamedKey")!;
+        Assert.Equal("NamedKey", original.Name);
+    }
+
+    [Fact]
     public void GetResource_Returns_Defensive_Copy()
     {
         var store = new MockVaultStore();

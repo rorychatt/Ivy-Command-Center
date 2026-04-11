@@ -5,7 +5,7 @@ namespace Ivy.CommandCenter.Services;
 public interface IUserService
 {
     User CreateUser(string username, string? displayName, string? email, List<string> roleNames, string? password = null);
-    void SetPassword(string userId, string password);
+    void SetPassword(string userId, string password, User? user = null);
     bool VerifyPassword(string username, string password);
     void AssignRole(string userId, string roleName, User? user = null);
     void RemoveRole(string userId, string roleName, User? user = null);
@@ -14,5 +14,6 @@ public interface IUserService
     void DeactivateUser(string userId, User? user = null);
     void ReactivateUser(string userId, User? user = null);
     void DeleteUser(string userId, User? user = null);
+    void ChangeOwnPassword(string username, string currentPassword, string newPassword);
     bool IsDefaultPassword(string userId);
 }
