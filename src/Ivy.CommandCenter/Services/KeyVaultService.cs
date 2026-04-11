@@ -160,6 +160,18 @@ public class KeyVaultService : IKeyVaultService
         }
     }
 
+    public void UpdateScopedKey(ScopedKey scopedKey)
+    {
+        lock (_lock)
+        {
+            var index = _data.ScopedKeys.FindIndex(s => s.Id == scopedKey.Id);
+            if (index < 0)
+                throw new KeyNotFoundException($"Scoped key with ID '{scopedKey.Id}' not found.");
+            _data.ScopedKeys[index] = scopedKey;
+            Save();
+        }
+    }
+
     public void RevokeScopedKey(string id)
     {
         lock (_lock)
@@ -317,7 +329,7 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var role = _data.Roles.FirstOrDefault(r => r.Name == name);
+            var role = _data.Roles.FirstOrDefault(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
             return role is not null ? role with { Permissions = role.Permissions.Select(p => p with { }).ToList() } : null;
         }
     }
@@ -367,30 +379,27 @@ public class KeyVaultService : IKeyVaultService
 
     private void SeedDefaults()
     {
-        lock (_lock)
+        try
         {
-            if (_data.Roles.Count == 0)
+            AddRole(new Role
             {
-                _data.Roles.Add(new Role
-                {
-                    Name = "Admin",
-                    Description = "Full access to all resources",
-                    Permissions = [new RolePermission { ResourceId = "*", Actions = AllowedActions.All }],
-                    IsBuiltIn = true
-                });
-            }
-
-            if (_data.Users.Count == 0)
-            {
-                _data.Users.Add(new User
-                {
-                    Username = "admin",
-                    DisplayName = "Administrator",
-                    RoleNames = ["Admin"]
-                });
-            }
-
-            Save();
+                Name = "Admin",
+                Description = "Full access to all resources",
+                Permissions = [new RolePermission { ResourceId = "*", Actions = AllowedActions.All }],
+                IsBuiltIn = true
+            });
         }
+        catch (InvalidOperationException) { }
+
+        try
+        {
+            AddUser(new User
+            {
+                Username = "admin",
+                DisplayName = "Administrator",
+                RoleNames = ["Admin"]
+            });
+        }
+        catch (InvalidOperationException) { }
     }
 }

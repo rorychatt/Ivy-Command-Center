@@ -26,7 +26,8 @@ public class UserServiceTests : IDisposable
                 ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
-        _userService = new UserService(_vault, config);
+        var scopedKeyService = new ScopedKeyService(_vault, null!);
+        _userService = new UserService(_vault, config, scopedKeyService);
     }
 
     public void Dispose()
@@ -355,6 +356,36 @@ public class UserServiceTests : IDisposable
     }
 
     [Fact]
+    public void AssignRole_WithPreFetchedUser_SkipsVaultLookup()
+    {
+        _vault.AddRole(new Role { Name = "Reader", Description = "Read-only access" });
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        // Pre-fetch user and pass it directly
+        var fetched = _vault.GetUser(user.Id)!;
+        _userService.AssignRole(fetched.Id, "Reader", fetched);
+
+        var updated = _vault.GetUser(user.Id)!;
+        Assert.Contains("Admin", updated.RoleNames);
+        Assert.Contains("Reader", updated.RoleNames);
+    }
+
+    [Fact]
+    public void RemoveRole_WithPreFetchedUser_SkipsVaultLookup()
+    {
+        _vault.AddRole(new Role { Name = "Reader" });
+        var user = _userService.CreateUser("testuser", null, null, ["Admin", "Reader"]);
+
+        // Pre-fetch user and pass it directly
+        var fetched = _vault.GetUser(user.Id)!;
+        _userService.RemoveRole(fetched.Id, "Reader", fetched);
+
+        var updated = _vault.GetUser(user.Id)!;
+        Assert.DoesNotContain("Reader", updated.RoleNames);
+        Assert.Contains("Admin", updated.RoleNames);
+    }
+
+    [Fact]
     public void ReactivateUser_WithProvidedUser_UsesProvidedObject()
     {
         var user = _userService.CreateUser("testuser", "Original Name", "orig@example.com", ["Admin"]);
@@ -371,5 +402,24 @@ public class UserServiceTests : IDisposable
         Assert.True(updated.IsActive);
         Assert.Equal("Reactivated Name", updated.DisplayName);
         Assert.Equal("reactivated@example.com", updated.Email);
+    }
+
+    [Fact]
+    public void SetPassword_NonExistentUser_Throws()
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.SetPassword("nonexistent-id", "password123"));
+
+        Assert.Contains("not found", ex.Message);
+    }
+
+    [Fact]
+    public void CreateUser_WithPassword_SetsPasswordHash()
+    {
+        var user = _userService.CreateUser("testuser", "Test", null, ["Admin"], "mypassword");
+
+        var stored = _vault.GetUser(user.Id)!;
+        Assert.NotNull(stored.PasswordHash);
+        Assert.StartsWith("$argon2", stored.PasswordHash);
     }
 }

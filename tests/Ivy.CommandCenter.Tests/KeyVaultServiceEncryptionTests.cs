@@ -223,24 +223,62 @@ public class KeyVaultServiceEncryptionTests : IDisposable
     }
 
     [Fact]
+    public void ReEncryptFailedKey_SavesWithCurrentDek()
+    {
+        // Create a key with the original encryption
+        var svc = CreateService();
+        var mk = new MasterKey { Name = "TestKey", Provider = "AWS", Value = "my-secret" };
+        svc.AddMasterKey(mk);
+
+        // Rotate the DEK so the key becomes DecryptionFailed on next load
+        svc.RotateEncryptionKey();
+
+        // Load with a WRONG key to simulate decryption failure
+        var wrongKey = RandomNumberGenerator.GetBytes(32);
+        var wrongEncryption = new EncryptionService(wrongKey);
+        var failedSvc = new KeyVaultService(
+            new JsonFileVaultStore(wrongEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath),
+            wrongEncryption);
+
+        var failedKey = failedSvc.GetMasterKey(mk.Id);
+        Assert.NotNull(failedKey);
+        Assert.True(failedKey!.DecryptionFailed);
+        Assert.Equal("", failedKey.Value);
+
+        // Simulate re-encrypt: user enters the original plaintext value
+        failedKey.Value = "my-secret";
+        failedSvc.UpdateMasterKey(failedKey);
+
+        // Reload and verify it round-trips with the wrong-key encryption (now the current DEK)
+        var reloadedSvc = new KeyVaultService(
+            new JsonFileVaultStore(wrongEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath),
+            wrongEncryption);
+        var reloadedKey = reloadedSvc.GetMasterKey(mk.Id);
+        Assert.NotNull(reloadedKey);
+        Assert.False(reloadedKey!.DecryptionFailed);
+        Assert.Equal("my-secret", reloadedKey.Value);
+    }
+
+    [Fact]
     public void RotateEncryptionKey_BackupKeyFile_Created()
     {
-        // Create a key file in the temp dir to simulate disk-based rotation
         var keyPath = Path.Combine(_tempDir, ".vault-key");
+        var metaPath = keyPath + ".meta";
         var originalKey = RandomNumberGenerator.GetBytes(32);
         File.WriteAllText(keyPath, Convert.ToBase64String(originalKey));
 
-        // Use the production constructor path by creating EncryptionService with the key
-        // For this test, we just verify that RotateKey creates the backup
-        var svc = new EncryptionService(originalKey);
+        var svc = new EncryptionService(originalKey, keyPath, metaPath);
         svc.RotateKey();
 
         var backupPath = keyPath + ".bak";
-        // The backup is written to the default KeyPath location (~/.ivy-command-center/.vault-key.bak)
-        // In this unit test context, RotateKey writes to the static KeyPath.
-        // Verify the key actually changed by encrypting/decrypting
-        var plaintext = "verify-rotation";
-        var encrypted = svc.Encrypt(plaintext);
-        Assert.Equal(plaintext, svc.Decrypt(encrypted));
+        Assert.True(File.Exists(backupPath), "Backup key file should be created");
+
+        // Verify the backup contains the original key
+        var backupContent = File.ReadAllText(backupPath).Trim();
+        Assert.Equal(Convert.ToBase64String(originalKey), backupContent);
+
+        // Verify the key file contains the new (rotated) key, different from original
+        var newKeyContent = File.ReadAllText(keyPath).Trim();
+        Assert.NotEqual(Convert.ToBase64String(originalKey), newKeyContent);
     }
 }

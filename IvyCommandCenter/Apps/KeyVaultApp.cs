@@ -33,6 +33,9 @@ public class KeyVaultApp : ViewBase
         var showEdit = UseState(false);
         var editKeyId = UseState<string?>(null);
         var editForm = UseState(() => new MasterKeyForm());
+        var showReEncrypt = UseState(false);
+        var reEncryptKeyId = UseState<string?>(null);
+        var reEncryptValue = UseState("");
 
         var keys = vault.GetMasterKeys();
 
@@ -108,8 +111,16 @@ public class KeyVaultApp : ViewBase
                                 ? Text.Monospaced(key.Value)
                                 : Text.Monospaced(key.MaskedValue),
                             key.DecryptionFailed
-                                ? new Callout("Decryption failed — this key's value could not be read. Try rotating the encryption key or restoring from backup.")
-                                    .Variant(CalloutVariant.Warning)
+                                ? Layout.Horizontal(
+                                    new Callout("Decryption failed — this key's value could not be read.")
+                                        .Variant(CalloutVariant.Warning),
+                                    new Button("Re-encrypt", onClick: _ =>
+                                    {
+                                        reEncryptKeyId.Set(key.Id);
+                                        reEncryptValue.Set("");
+                                        showReEncrypt.Set(true);
+                                    }).Icon(Icons.RefreshCw).Variant(ButtonVariant.Warning)
+                                ).Gap(2).AlignContent(Align.Center)
                                 : null
                         )
                     ))
@@ -119,14 +130,21 @@ public class KeyVaultApp : ViewBase
                 ? createForm.Value.ToForm("Create Key")
                     .OnSubmit(async model =>
                     {
-                        vault.AddMasterKey(new MasterKey
+                        try
                         {
-                            Name = model.Name,
-                            Provider = model.Provider,
-                            ResourceType = model.ResourceType,
-                            Value = model.Value
-                        });
-                        client.Toast($"Key '{model.Name}' created.", "Key Vault");
+                            vault.AddMasterKey(new MasterKey
+                            {
+                                Name = model.Name,
+                                Provider = model.Provider,
+                                ResourceType = model.ResourceType,
+                                Value = model.Value
+                            });
+                            client.Toast($"Key '{model.Name}' created.", "Key Vault");
+                        }
+                        catch (InvalidOperationException ex)
+                        {
+                            client.Toast($"Failed to create key: {ex.Message}", "Key Vault");
+                        }
                         showCreate.Set(false);
                         createForm.Set(new MasterKeyForm());
                         refreshToken.Refresh();
@@ -160,6 +178,33 @@ public class KeyVaultApp : ViewBase
                         await Task.CompletedTask;
                     })
                     .ToDialog(showEdit, "Edit Master Key")
+                : null,
+
+            showReEncrypt.Value
+                ? Layout.Vertical(
+                    Text.Muted($"Enter the original plaintext value for key '{vault.GetMasterKey(reEncryptKeyId.Value!)?.Name ?? "Unknown"}'. It will be re-encrypted with the current encryption key."),
+                    reEncryptValue.ToTextInput().WithField().Label("Value")
+                ).ToForm("Re-encrypt")
+                    .OnSubmit(async _ =>
+                    {
+                        var existing = vault.GetMasterKey(reEncryptKeyId.Value!);
+                        if (existing is not null)
+                        {
+                            existing.Value = reEncryptValue.Value;
+                            vault.UpdateMasterKey(existing);
+                            client.Toast($"Key '{existing.Name}' re-encrypted successfully.", "Key Vault");
+                        }
+                        else
+                        {
+                            client.Toast("Key not found — it may have been deleted.", "Key Vault");
+                        }
+                        showReEncrypt.Set(false);
+                        reEncryptKeyId.Set(null);
+                        reEncryptValue.Set("");
+                        refreshToken.Refresh();
+                        await Task.CompletedTask;
+                    })
+                    .ToDialog(showReEncrypt, "Re-encrypt Key")
                 : null
         ).Gap(4).Padding(6);
     }
