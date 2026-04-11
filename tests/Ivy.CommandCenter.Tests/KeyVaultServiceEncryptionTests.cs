@@ -9,6 +9,7 @@ public class KeyVaultServiceEncryptionTests : IDisposable
     private readonly string _tempDir;
     private readonly string _vaultPath;
     private readonly EncryptionService _encryption;
+    private readonly byte[] _originalKeyBytes;
 
     public KeyVaultServiceEncryptionTests()
     {
@@ -17,6 +18,7 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         _vaultPath = Path.Combine(_tempDir, "vault.json");
 
         var key = RandomNumberGenerator.GetBytes(32);
+        _originalKeyBytes = (byte[])key.Clone();
         _encryption = new EncryptionService(key);
     }
 
@@ -109,10 +111,24 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         var token1 = svc.GetScopedKey(sk1.Id)!.Token;
         var token2 = svc.GetScopedKey(sk2.Id)!.Token;
 
+        // Capture on-disk ciphertext before rotation
+        var jsonBefore = File.ReadAllText(_vaultPath);
+
         // Rotate
         svc.RotateEncryptionKey();
 
-        // Reload with the same encryption service (which now has the new key)
+        // Verify on-disk ciphertext changed after rotation
+        var jsonAfter = File.ReadAllText(_vaultPath);
+        Assert.NotEqual(jsonBefore, jsonAfter);
+
+        // Verify old key cannot decrypt post-rotation data — construction triggers Load()
+        // which attempts decryption, so the exception is thrown during KeyVaultService creation
+        var oldEncryption = new EncryptionService(_originalKeyBytes);
+        Assert.ThrowsAny<CryptographicException>(() =>
+            new KeyVaultService(new JsonFileVaultStore(oldEncryption, _tempDir, _vaultPath), oldEncryption));
+
+        // _encryption was mutated in-place by RotateKey() — it now holds the new key,
+        // so this new service + store will decrypt with the rotated key.
         var svc2 = new KeyVaultService(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath), _encryption);
 
         // All master key values should round-trip
