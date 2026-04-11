@@ -80,9 +80,9 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration) :
         return config.EncodeString(hash.Buffer);
     }
 
-    public void AssignRole(string userId, string roleName)
+    public void AssignRole(string userId, string roleName, User? user = null)
     {
-        var user = vault.GetUser(userId)
+        user ??= vault.GetUser(userId)
             ?? throw new ArgumentException($"User '{userId}' not found.");
 
         if (vault.GetRoleByName(roleName) is null)
@@ -95,9 +95,9 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration) :
         }
     }
 
-    public void RemoveRole(string userId, string roleName)
+    public void RemoveRole(string userId, string roleName, User? user = null)
     {
-        var user = vault.GetUser(userId)
+        user ??= vault.GetUser(userId)
             ?? throw new ArgumentException($"User '{userId}' not found.");
 
         if (user.RoleNames.Remove(roleName))
