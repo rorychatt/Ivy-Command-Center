@@ -34,7 +34,7 @@ server.UseWebApplication(app =>
     var cliResult = UserCliHandler.TryHandle(args, app.Services);
     if (cliResult is not null)
     {
-        Environment.Exit(cliResult.Value);
+        Environment.Exit((int)cliResult.Value);
         return;
     }
 

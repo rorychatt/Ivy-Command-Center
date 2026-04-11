@@ -13,6 +13,8 @@ public class KeyVaultService : IKeyVaultService
     private VaultData _data;
     private readonly object _lock = new();
     private Dictionary<string, int> _scopedKeyIdIndex = new();
+    private Dictionary<string, int> _scopedKeyTokenIndex = new();
+    private Dictionary<string, int> _scopedKeyLabelIndex = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, int> _masterKeyIdIndex = new();
     private Dictionary<string, int> _resourceIdIndex = new();
     private Dictionary<string, int> _userIdIndex = new();
@@ -26,7 +28,7 @@ public class KeyVaultService : IKeyVaultService
         _data = _store.Load();
         RebuildMasterKeyIdIndex();
         RebuildResourceIdIndex();
-        RebuildScopedKeyIdIndex();
+        RebuildScopedKeyIndexes();
         RebuildUserIdIndex();
         RebuildRoleIdIndex();
         SeedDefaults();
@@ -100,7 +102,7 @@ public class KeyVaultService : IKeyVaultService
             _data.Resources.RemoveAll(r => r.MasterKeyId == id);
             RebuildResourceIdIndex();
             _data.ScopedKeys.RemoveAll(s => s.MasterKeyId == id);
-            RebuildScopedKeyIdIndex();
+            RebuildScopedKeyIndexes();
             Save();
         }
     }
@@ -190,8 +192,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var key = _data.ScopedKeys.FirstOrDefault(s => s.Token == token);
-            return key is not null ? key with { Permissions = key.Permissions.Select(p => p with { }).ToList() } : null;
+            if (!_scopedKeyTokenIndex.TryGetValue(token, out var idx))
+                return null;
+            var key = _data.ScopedKeys[idx];
+            return key with { Permissions = key.Permissions.Select(p => p with { }).ToList() };
         }
     }
 
@@ -199,8 +203,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var key = _data.ScopedKeys.FirstOrDefault(s => s.Label.Equals(label, StringComparison.OrdinalIgnoreCase));
-            return key is not null ? key with { Permissions = key.Permissions.Select(p => p with { }).ToList() } : null;
+            if (!_scopedKeyLabelIndex.TryGetValue(label, out var idx))
+                return null;
+            var key = _data.ScopedKeys[idx];
+            return key with { Permissions = key.Permissions.Select(p => p with { }).ToList() };
         }
     }
 
@@ -213,6 +219,9 @@ public class KeyVaultService : IKeyVaultService
             scopedKey.Token = GenerateToken();
             _data.ScopedKeys.Add(scopedKey);
             _scopedKeyIdIndex[scopedKey.Id] = _data.ScopedKeys.Count - 1;
+            _scopedKeyTokenIndex[scopedKey.Token] = _data.ScopedKeys.Count - 1;
+            if (!string.IsNullOrEmpty(scopedKey.Label))
+                _scopedKeyLabelIndex[scopedKey.Label] = _data.ScopedKeys.Count - 1;
             Save();
         }
     }
@@ -223,7 +232,12 @@ public class KeyVaultService : IKeyVaultService
         {
             if (!_scopedKeyIdIndex.TryGetValue(scopedKey.Id, out var index))
                 throw new KeyNotFoundException($"Scoped key with ID '{scopedKey.Id}' not found.");
+            var old = _data.ScopedKeys[index];
+            if (!string.IsNullOrEmpty(old.Label))
+                _scopedKeyLabelIndex.Remove(old.Label);
             _data.ScopedKeys[index] = scopedKey;
+            if (!string.IsNullOrEmpty(scopedKey.Label))
+                _scopedKeyLabelIndex[scopedKey.Label] = index;
             Save();
         }
     }
@@ -247,7 +261,7 @@ public class KeyVaultService : IKeyVaultService
             if (_scopedKeyIdIndex.TryGetValue(id, out var idx))
             {
                 _data.ScopedKeys.RemoveAt(idx);
-                RebuildScopedKeyIdIndex();
+                RebuildScopedKeyIndexes();
             }
             Save();
         }
@@ -330,11 +344,20 @@ public class KeyVaultService : IKeyVaultService
         return "icc_" + Convert.ToBase64String(bytes).Replace("+", "-").Replace("/", "_").TrimEnd('=');
     }
 
-    private void RebuildScopedKeyIdIndex()
+    private void RebuildScopedKeyIndexes()
     {
         _scopedKeyIdIndex.Clear();
+        _scopedKeyTokenIndex.Clear();
+        _scopedKeyLabelIndex.Clear();
         for (var i = 0; i < _data.ScopedKeys.Count; i++)
-            _scopedKeyIdIndex[_data.ScopedKeys[i].Id] = i;
+        {
+            var sk = _data.ScopedKeys[i];
+            _scopedKeyIdIndex[sk.Id] = i;
+            if (!string.IsNullOrEmpty(sk.Token))
+                _scopedKeyTokenIndex[sk.Token] = i;
+            if (!string.IsNullOrEmpty(sk.Label))
+                _scopedKeyLabelIndex[sk.Label] = i;
+        }
     }
 
     private void RebuildMasterKeyIdIndex()
