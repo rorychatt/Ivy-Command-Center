@@ -15,6 +15,7 @@ server.Services.AddSingleton<IUserService, UserService>();
 server.Services.AddSingleton<ScopedKeyService>();
 server.Services.AddSingleton<PermissionService>();
 server.Services.AddSingleton(new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate = false });
+server.Services.AddSingleton<KeyRotationCheckService>();
 server.UseAuth<CommandCenterAuthProvider>();
 server.AddAppsFromAssembly();
 server.UseAppShell(new AppShellSettings().UseTabs(preventDuplicates: true));
@@ -22,7 +23,8 @@ server.UseAppShell(new AppShellSettings().UseTabs(preventDuplicates: true));
 // Check key rotation policy and default credentials on startup (using real DI container, not a duplicate)
 server.UseWebApplication(app =>
 {
-    KeyRotationCheckService.CheckAndRotate(
+    var rotationService = app.Services.GetRequiredService<KeyRotationCheckService>();
+    rotationService.CheckAndRotate(
         app.Services.GetRequiredService<IEncryptionService>(),
         app.Services.GetRequiredService<IKeyVaultService>(),
         app.Services.GetRequiredService<KeyRotationPolicy>());
@@ -34,9 +36,8 @@ server.UseWebApplication(app =>
     if (admin is not null && string.IsNullOrEmpty(admin.PasswordHash))
     {
         userService.SetPassword(admin.Id, "admin");
-        Console.ForegroundColor = ConsoleColor.Yellow;
-        Console.WriteLine("WARNING: Default admin password set to 'admin'. Change it immediately.");
-        Console.ResetColor();
+        var logger = app.Services.GetRequiredService<ILogger<Program>>();
+        logger.LogWarning("Default admin password set to 'admin'. Change it immediately.");
     }
 });
 

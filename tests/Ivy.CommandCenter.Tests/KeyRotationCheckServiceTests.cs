@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Ivy.CommandCenter.Services;
 using Xunit;
@@ -51,7 +52,8 @@ public class KeyRotationCheckServiceTests
             var policy = new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate = false };
             var metaBefore = encryption.GetKeyMetadata();
 
-            KeyRotationCheckService.CheckAndRotate(encryption, vault, policy);
+            var service = new KeyRotationCheckService(NullLogger<KeyRotationCheckService>.Instance);
+            service.CheckAndRotate(encryption, vault, policy);
 
             var metaAfter = encryption.GetKeyMetadata();
             Assert.Equal(metaBefore.RotationCount, metaAfter.RotationCount);
@@ -71,20 +73,12 @@ public class KeyRotationCheckServiceTests
         {
             var policy = new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate = false };
 
-            var output = new StringWriter();
-            Console.SetOut(output);
-            try
-            {
-                KeyRotationCheckService.CheckAndRotate(encryption, vault, policy);
-            }
-            finally
-            {
-                Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
-            }
+            var logger = new ListLogger<KeyRotationCheckService>();
+            var service = new KeyRotationCheckService(logger);
+            service.CheckAndRotate(encryption, vault, policy);
 
-            var text = output.ToString();
-            Assert.Contains("[Info] Running key rotation check...", text);
-            Assert.Contains("[Info] Key rotation policy is disabled (MaxAgeDays=0). Skipping check.", text);
+            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Information && e.Message.Contains("Running key rotation check..."));
+            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Information && e.Message.Contains("Key rotation policy is disabled"));
         }
         finally
         {
@@ -100,20 +94,12 @@ public class KeyRotationCheckServiceTests
         {
             var policy = new KeyRotationPolicy { MaxAgeDays = 90, AutoRotate = false };
 
-            var output = new StringWriter();
-            Console.SetOut(output);
-            try
-            {
-                KeyRotationCheckService.CheckAndRotate(encryption, vault, policy);
-            }
-            finally
-            {
-                Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
-            }
+            var logger = new ListLogger<KeyRotationCheckService>();
+            var service = new KeyRotationCheckService(logger);
+            service.CheckAndRotate(encryption, vault, policy);
 
-            var text = output.ToString();
-            Assert.Contains("[Info] Running key rotation check...", text);
-            Assert.Contains("No rotation needed.", text);
+            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Information && e.Message.Contains("Running key rotation check..."));
+            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Information && e.Message.Contains("No rotation needed."));
         }
         finally
         {
@@ -130,7 +116,8 @@ public class KeyRotationCheckServiceTests
             var policy = new KeyRotationPolicy { MaxAgeDays = 90, AutoRotate = true };
             var metaBefore = encryption.GetKeyMetadata();
 
-            KeyRotationCheckService.CheckAndRotate(encryption, vault, policy);
+            var service = new KeyRotationCheckService(NullLogger<KeyRotationCheckService>.Instance);
+            service.CheckAndRotate(encryption, vault, policy);
 
             var metaAfter = encryption.GetKeyMetadata();
             Assert.Equal(metaBefore.RotationCount, metaAfter.RotationCount);
@@ -150,7 +137,8 @@ public class KeyRotationCheckServiceTests
             var policy = new KeyRotationPolicy { MaxAgeDays = 90, AutoRotate = true };
             var metaBefore = encryption.GetKeyMetadata();
 
-            KeyRotationCheckService.CheckAndRotate(encryption, vault, policy);
+            var service = new KeyRotationCheckService(NullLogger<KeyRotationCheckService>.Instance);
+            service.CheckAndRotate(encryption, vault, policy);
 
             var metaAfter = encryption.GetKeyMetadata();
             Assert.Equal(metaBefore.RotationCount + 1, metaAfter.RotationCount);
@@ -171,24 +159,33 @@ public class KeyRotationCheckServiceTests
             var policy = new KeyRotationPolicy { MaxAgeDays = 90, AutoRotate = false };
             var metaBefore = encryption.GetKeyMetadata();
 
-            var output = new StringWriter();
-            Console.SetOut(output);
-            try
-            {
-                KeyRotationCheckService.CheckAndRotate(encryption, vault, policy);
-            }
-            finally
-            {
-                Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
-            }
+            var logger = new ListLogger<KeyRotationCheckService>();
+            var service = new KeyRotationCheckService(logger);
+            service.CheckAndRotate(encryption, vault, policy);
 
             var metaAfter = encryption.GetKeyMetadata();
             Assert.Equal(metaBefore.RotationCount, metaAfter.RotationCount);
-            Assert.Contains("[Warning]", output.ToString());
+            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("Run key rotation to comply"));
         }
         finally
         {
             Directory.Delete(tempDir, true);
         }
     }
+
+    private class ListLogger<T> : ILogger<T>
+    {
+        public List<LogEntry> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            Entries.Add(new LogEntry(logLevel, formatter(state, exception)));
+        }
+    }
+
+    private record LogEntry(LogLevel Level, string Message);
 }
