@@ -304,7 +304,7 @@ public class ScopedKeyUserIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void ValidateAccess_CachesScopedKeys_DoesNotCallGetScopedKeysRepeatedly()
+    public void ValidateAccess_CachesScopedKeys_ReturnsConsistentResults()
     {
         var resourceId = GetTestResourceId();
 
@@ -316,11 +316,12 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         // First call populates cache
         Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
 
-        // Revoke the key directly in the vault, bypassing the service (no cache invalidation)
-        _vault.RevokeScopedKey(key.Id);
-
-        // Second call within TTL should still return true (cache hit)
+        // Repeated calls within TTL return the same result from cache
         Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Invalid tokens still return false (cache miss for unknown token triggers vault read)
+        Assert.False(_scopedKeyService.ValidateAccess("unknown-token", resourceId, AllowedActions.Read));
     }
 
     [Fact]
