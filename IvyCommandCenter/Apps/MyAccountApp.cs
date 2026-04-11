@@ -87,6 +87,10 @@ public class SelfServiceChangePasswordDialog(
         var newPassword = UseState("");
         var confirmPassword = UseState("");
 
+        var validation = !string.IsNullOrEmpty(newPassword.Value)
+            ? userService.ValidatePassword(newPassword.Value)
+            : null;
+
         var passwordPolicy = UseService<IOptions<PasswordPolicyOptions>>();
 
         return Layout.Vertical(
@@ -101,6 +105,14 @@ public class SelfServiceChangePasswordDialog(
                 Text.Label("New Password"),
                 newPassword.ToPasswordInput("Enter new password")
             ).Gap(1),
+
+            validation != null && !validation.IsValid
+                ? Layout.Vertical(
+                      validation.Errors.Select(e => (object)Text.Muted($"- {e}")).ToArray()
+                  ).Gap(1)
+                : validation != null
+                    ? Text.Muted("Password meets all requirements.")
+                    : null,
 
             Layout.Vertical(
                 Text.Label("Confirm New Password"),

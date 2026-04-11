@@ -149,6 +149,10 @@ public class CreateUserDialog(
         var password = UseState("");
         var selectedRoles = UseState<HashSet<string>>(() => []);
 
+        var validation = !string.IsNullOrEmpty(password.Value)
+            ? userService.ValidatePassword(password.Value)
+            : null;
+
         var roles = vault.GetRoles();
 
         return Layout.Vertical(
@@ -159,6 +163,14 @@ public class CreateUserDialog(
                 password.ToPasswordInput("Enter password"),
                 Text.Muted(UseService<IOptions<PasswordPolicyOptions>>().Value.GetPolicySummary())
             ).Gap(1),
+
+            validation != null && !validation.IsValid
+                ? Layout.Vertical(
+                      validation.Errors.Select(e => (object)Text.Muted($"- {e}")).ToArray()
+                  ).Gap(1)
+                : validation != null
+                    ? Text.Muted("Password meets all requirements.")
+                    : null,
 
             Text.H3("Assign Roles"),
             Layout.Vertical(
