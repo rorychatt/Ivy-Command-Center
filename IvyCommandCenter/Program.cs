@@ -5,6 +5,7 @@ using IvyCommandCenter.Services;
 var server = new Server();
 server.UseHotReload();
 server.Services.AddSingleton<EncryptionService>();
+server.Services.AddSingleton<IEncryptionService>(sp => sp.GetRequiredService<EncryptionService>());
 server.Services.AddSingleton<IVaultStore, JsonFileVaultStore>();
 server.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
 server.Services.AddSingleton<UserService>();
