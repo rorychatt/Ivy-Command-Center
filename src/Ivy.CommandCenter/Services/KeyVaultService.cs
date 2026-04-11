@@ -22,8 +22,8 @@ public class KeyVaultService : IKeyVaultService
         SeedDefaults();
     }
 
-    internal KeyVaultService(IEncryptionService encryption, string vaultDir, string vaultPath)
-        : this(new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, vaultDir, vaultPath), encryption)
+    internal KeyVaultService(IEncryptionService encryption, string vaultDir, string vaultPath, ILogger<KeyVaultService>? logger = null)
+        : this(new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, vaultDir, vaultPath), encryption, logger)
     {
     }
 
