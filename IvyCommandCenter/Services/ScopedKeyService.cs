@@ -2,7 +2,7 @@ using IvyCommandCenter.Models;
 
 namespace IvyCommandCenter.Services;
 
-public class ScopedKeyService(IKeyVaultService vault, UserService userService)
+public class ScopedKeyService(IKeyVaultService vault, IUserService userService)
 {
     public ScopedKey CreateScopedKey(string masterKeyId, string label, List<Permission> permissions, DateTime? expiresAt, string? createdByUserId = null)
     {
