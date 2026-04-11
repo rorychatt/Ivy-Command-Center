@@ -496,4 +496,51 @@ public class UserServiceTests : IDisposable
 
         Assert.Contains("incorrect", ex.Message);
     }
+
+    [Fact]
+    public void AssignRole_InvalidatesUserCache()
+    {
+        var tracker = new TrackingCacheInvalidator();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            })
+            .Build();
+        var svc = new UserService(_vault, config, tracker);
+
+        _vault.AddRole(new Role { Name = "Reader", Description = "Read-only access" });
+        var user = svc.CreateUser("cachetest1", null, null, ["Admin"]);
+
+        svc.AssignRole(user.Id, "Reader");
+
+        Assert.Contains(user.Id, tracker.InvalidatedUserIds);
+    }
+
+    [Fact]
+    public void RemoveRole_InvalidatesUserCache()
+    {
+        var tracker = new TrackingCacheInvalidator();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            })
+            .Build();
+        var svc = new UserService(_vault, config, tracker);
+
+        _vault.AddRole(new Role { Name = "Reader" });
+        var user = svc.CreateUser("cachetest2", null, null, ["Admin", "Reader"]);
+
+        svc.RemoveRole(user.Id, "Reader");
+
+        Assert.Contains(user.Id, tracker.InvalidatedUserIds);
+    }
+
+    private class TrackingCacheInvalidator : IUserCacheInvalidator
+    {
+        public List<string?> InvalidatedUserIds { get; } = [];
+
+        public void InvalidateUserCache(string? userId = null) => InvalidatedUserIds.Add(userId);
+    }
 }
