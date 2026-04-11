@@ -21,7 +21,7 @@ public class ScopedKeysApp : ViewBase
 {
     public override object? Build()
     {
-        var vault = UseService<KeyVaultService>();
+        var vault = UseService<IKeyVaultService>();
         var scopedKeyService = UseService<ScopedKeyService>();
         var client = UseService<IClientProvider>();
         var refreshToken = UseRefreshToken();
@@ -118,7 +118,7 @@ public class ScopedKeysApp : ViewBase
 
 public class CreateScopedKeyDialog(
     IState<bool> isOpen,
-    KeyVaultService vault,
+    IKeyVaultService vault,
     ScopedKeyService scopedKeyService,
     IClientProvider client,
     RefreshToken refreshToken) : ViewBase

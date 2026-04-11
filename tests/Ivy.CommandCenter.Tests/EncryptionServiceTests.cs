@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using IvyCommandCenter.Services;
-using Xunit;
 
 namespace Ivy.CommandCenter.Tests;
 
