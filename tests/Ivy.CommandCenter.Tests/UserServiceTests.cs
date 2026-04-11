@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
 
-namespace IvyCommandCenter.Tests;
+namespace Ivy.CommandCenter.Tests;
 
 public class UserServiceTests : IDisposable
 {

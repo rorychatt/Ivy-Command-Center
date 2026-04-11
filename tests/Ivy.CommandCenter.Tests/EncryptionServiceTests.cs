@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using IvyCommandCenter.Services;
-using Xunit;
 
 namespace Ivy.CommandCenter.Tests;
 
