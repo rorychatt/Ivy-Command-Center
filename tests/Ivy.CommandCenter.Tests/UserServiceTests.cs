@@ -630,7 +630,7 @@ public class UserServiceTests : IDisposable
                 ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
-        var svc = new UserService(_vault, config, tracker);
+        var svc = new UserService(_vault, config, tracker, Options.Create(new PasswordPolicyOptions()));
 
         _vault.AddRole(new Role { Name = "Reader", Description = "Read-only access" });
         var user = svc.CreateUser("cachetest1", null, null, ["Admin"]);
@@ -650,7 +650,7 @@ public class UserServiceTests : IDisposable
                 ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
-        var svc = new UserService(_vault, config, tracker);
+        var svc = new UserService(_vault, config, tracker, Options.Create(new PasswordPolicyOptions()));
 
         _vault.AddRole(new Role { Name = "Reader" });
         var user = svc.CreateUser("cachetest2", null, null, ["Admin", "Reader"]);
