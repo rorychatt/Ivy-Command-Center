@@ -61,6 +61,42 @@ public class SerializationGuardTests
     }
 
     [Fact]
+    public void MasterKey_DecryptionFailed_NotSerialized()
+    {
+        var masterKey = new MasterKey
+        {
+            Id = "test-mk-003",
+            Name = "Test Key",
+            Provider = "AWS",
+            Value = "",
+            EncryptedValue = "encrypted-blob",
+            DecryptionFailed = true
+        };
+
+        var json = JsonSerializer.Serialize(masterKey);
+
+        Assert.DoesNotContain("decryptionFailed", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ScopedKey_DecryptionFailed_NotSerialized()
+    {
+        var scopedKey = new ScopedKey
+        {
+            Id = "test-sk-003",
+            MasterKeyId = "mk-001",
+            Label = "Test Scoped Key",
+            Token = "",
+            EncryptedToken = "encrypted-blob",
+            DecryptionFailed = true
+        };
+
+        var json = JsonSerializer.Serialize(scopedKey);
+
+        Assert.DoesNotContain("decryptionFailed", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void VaultData_FullStructure_NoSecretsInJson()
     {
         var data = new VaultData

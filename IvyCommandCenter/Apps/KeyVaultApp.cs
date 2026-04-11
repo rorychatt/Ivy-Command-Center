@@ -80,7 +80,8 @@ public class KeyVaultApp : ViewBase
                                     new Button(showValueFor.Value == key.Id ? "Hide" : "Reveal", onClick: _ =>
                                         showValueFor.Set(showValueFor.Value == key.Id ? null : key.Id))
                                         .Icon(showValueFor.Value == key.Id ? Icons.EyeOff : Icons.Eye)
-                                        .Variant(ButtonVariant.Outline),
+                                        .Variant(ButtonVariant.Outline)
+                                        .Disabled(key.DecryptionFailed),
                                     new Button("Edit", onClick: _ =>
                                     {
                                         editForm.Set(new MasterKeyForm
@@ -105,7 +106,11 @@ public class KeyVaultApp : ViewBase
                             ).AlignContent(Align.Center).Width(Size.Full()),
                             showValueFor.Value == key.Id
                                 ? Text.Monospaced(key.Value)
-                                : Text.Monospaced(key.MaskedValue)
+                                : Text.Monospaced(key.MaskedValue),
+                            key.DecryptionFailed
+                                ? new Callout("Decryption failed — this key's value could not be read. Try rotating the encryption key or restoring from backup.")
+                                    .Variant(CalloutVariant.Warning)
+                                : null
                         )
                     ))
                 ).Gap(3),
