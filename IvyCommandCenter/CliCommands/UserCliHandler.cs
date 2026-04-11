@@ -5,7 +5,7 @@ namespace IvyCommandCenter.CliCommands;
 
 public static class UserCliHandler
 {
-    public static int? TryHandle(string[] args, IServiceProvider services)
+    public static CliExitCode? TryHandle(string[] args, IServiceProvider services)
     {
         if (args.Length == 0)
             return null;
@@ -23,7 +23,7 @@ public static class UserCliHandler
         };
     }
 
-    private static int HandleHelp()
+    private static CliExitCode HandleHelp()
     {
         Console.WriteLine("Usage: IvyCommandCenter [command] [options]");
         Console.WriteLine();
@@ -40,15 +40,15 @@ public static class UserCliHandler
         Console.WriteLine("      Show this help message");
         Console.WriteLine();
         Console.WriteLine("If no command is given, the server starts normally.");
-        return 0;
+        return CliExitCode.Success;
     }
 
-    private static int HandleAddUser(string[] args, IServiceProvider services)
+    private static CliExitCode HandleAddUser(string[] args, IServiceProvider services)
     {
         if (args.Length < 2)
         {
             Console.Error.WriteLine("Usage: --add-user <username> [--password <password>] [--role <role>]");
-            return 1;
+            return CliExitCode.Error;
         }
 
         var username = args[1];
@@ -67,7 +67,7 @@ public static class UserCliHandler
                     break;
                 default:
                     Console.Error.WriteLine($"Unknown option: {args[i]}");
-                    return 1;
+                    return CliExitCode.Error;
             }
         }
 
@@ -80,21 +80,21 @@ public static class UserCliHandler
         {
             var user = userService.CreateUser(username, displayName: null, email: null, roles, password);
             Console.WriteLine($"User '{username}' created with ID {user.Id}");
-            return 0;
+            return CliExitCode.Success;
         }
         catch (ArgumentException ex)
         {
             Console.Error.WriteLine($"Error: {ex.Message}");
-            return 1;
+            return CliExitCode.Error;
         }
     }
 
-    private static int HandleSetPassword(string[] args, IServiceProvider services)
+    private static CliExitCode HandleSetPassword(string[] args, IServiceProvider services)
     {
         if (args.Length < 3)
         {
             Console.Error.WriteLine("Usage: --set-password <username> <password>");
-            return 1;
+            return CliExitCode.Error;
         }
 
         var username = args[1];
@@ -109,23 +109,23 @@ public static class UserCliHandler
         if (user is null)
         {
             Console.Error.WriteLine($"Error: User '{username}' not found.");
-            return 1;
+            return CliExitCode.Error;
         }
 
         try
         {
             userService.SetPassword(user.Id, password, user);
             Console.WriteLine($"Password updated for user '{username}'");
-            return 0;
+            return CliExitCode.Success;
         }
         catch (ArgumentException ex)
         {
             Console.Error.WriteLine($"Error: {ex.Message}");
-            return 1;
+            return CliExitCode.Error;
         }
     }
 
-    private static int HandleListUsers(IServiceProvider services)
+    private static CliExitCode HandleListUsers(IServiceProvider services)
     {
         var vault = services.GetRequiredService<IKeyVaultService>();
         var users = vault.GetUsers();
@@ -139,15 +139,15 @@ public static class UserCliHandler
             Console.WriteLine($"{user.Username,-20} {roles,-30} {user.IsActive,-6}");
         }
 
-        return 0;
+        return CliExitCode.Success;
     }
 
-    private static int HandleDeleteUser(string[] args, IServiceProvider services)
+    private static CliExitCode HandleDeleteUser(string[] args, IServiceProvider services)
     {
         if (args.Length < 2)
         {
             Console.Error.WriteLine("Usage: --delete-user <username>");
-            return 1;
+            return CliExitCode.Error;
         }
 
         var username = args[1];
@@ -161,19 +161,19 @@ public static class UserCliHandler
         if (user is null)
         {
             Console.Error.WriteLine($"Error: User '{username}' not found.");
-            return 1;
+            return CliExitCode.Error;
         }
 
         try
         {
             userService.DeleteUser(user.Id);
             Console.WriteLine($"User '{username}' deleted.");
-            return 0;
+            return CliExitCode.Success;
         }
         catch (InvalidOperationException ex)
         {
             Console.Error.WriteLine($"Error: {ex.Message}");
-            return 1;
+            return CliExitCode.Error;
         }
     }
 }
