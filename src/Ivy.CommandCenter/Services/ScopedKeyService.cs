@@ -130,12 +130,11 @@ public class ScopedKeyService(IKeyVaultService vault, IUserService userService) 
             return cached.key;
         }
 
-        var scopedKeys = vault.GetScopedKeys();
-        var now = DateTime.UtcNow;
-        foreach (var k in scopedKeys)
-            _scopedKeyCache[k.Token] = (k, now);
+        var key = vault.GetScopedKeyByToken(token);
+        if (key is not null)
+            _scopedKeyCache[token] = (key, DateTime.UtcNow);
 
-        return scopedKeys.FirstOrDefault(k => k.Token == token);
+        return key;
     }
 
     private bool IsCreatorActive(string userId)

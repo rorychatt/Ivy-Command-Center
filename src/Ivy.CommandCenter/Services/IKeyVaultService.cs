@@ -21,6 +21,7 @@ public interface IKeyVaultService
     // ScopedKey CRUD
     IReadOnlyList<ScopedKey> GetScopedKeys(string? masterKeyId = null);
     ScopedKey? GetScopedKey(string id);
+    ScopedKey? GetScopedKeyByToken(string token);
     void AddScopedKey(ScopedKey scopedKey);
     void UpdateScopedKey(ScopedKey scopedKey);
     void RevokeScopedKey(string id);

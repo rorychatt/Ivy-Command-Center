@@ -534,6 +534,74 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         Assert.Equal(scopedCountBefore, scopedCache.Count);
         Assert.Equal(userCountBefore, userCache.Count);
     }
+    [Fact]
+    public void GetScopedKeyByToken_ReturnsMatchingKey()
+    {
+        var resourceId = GetTestResourceId();
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Token Lookup",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        var found = _vault.GetScopedKeyByToken(key.Token);
+
+        Assert.NotNull(found);
+        Assert.Equal(key.Id, found.Id);
+        Assert.Equal(key.Token, found.Token);
+    }
+
+    [Fact]
+    public void GetScopedKeyByToken_ReturnsNullForUnknownToken()
+    {
+        var found = _vault.GetScopedKeyByToken("nonexistent-token-xyz");
+
+        Assert.Null(found);
+    }
+
+    [Fact]
+    public void GetScopedKeyByToken_ReturnsDefensiveCopy()
+    {
+        var resourceId = GetTestResourceId();
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Defensive Copy",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        var first = _vault.GetScopedKeyByToken(key.Token)!;
+        first.Label = "Mutated";
+
+        var second = _vault.GetScopedKeyByToken(key.Token)!;
+        Assert.Equal("Defensive Copy", second.Label);
+    }
+
+    [Fact]
+    public void ValidateAccess_CacheMiss_OnlyCachesRequestedToken()
+    {
+        var resourceId = GetTestResourceId();
+
+        // Create two scoped keys
+        var key1 = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Key1",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+        var key2 = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Key2",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        // Clear cache to force a miss
+        _scopedKeyService.InvalidateScopedKeyCache();
+
+        // Validate only key1
+        _scopedKeyService.ValidateAccess(key1.Token, resourceId, AllowedActions.Read);
+
+        // Inspect cache via reflection — only key1's token should be cached
+        var scopedCacheField = typeof(ScopedKeyService).GetField("_scopedKeyCache", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var scopedCache = (ConcurrentDictionary<string, (ScopedKey key, DateTime cachedAt)>)scopedCacheField.GetValue(_scopedKeyService)!;
+
+        Assert.True(scopedCache.ContainsKey(key1.Token));
+        Assert.False(scopedCache.ContainsKey(key2.Token));
+    }
 }
 
 internal class DeferredCacheInvalidator : IUserCacheInvalidator
