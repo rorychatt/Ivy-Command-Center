@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using IvyCommandCenter.Services;
 using Xunit;
 
@@ -143,5 +144,137 @@ public class EncryptionServiceTests
 
         // Attempting to decrypt old ciphertext with the new key should fail
         Assert.ThrowsAny<Exception>(() => svc.Decrypt(encrypted));
+    }
+
+    [Fact]
+    public void LoadOrCreateKeyMetadata_CreatesMetaFile()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "icc-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var keyPath = Path.Combine(tempDir, ".vault-key");
+            var metaPath = keyPath + ".meta";
+
+            var key = RandomNumberGenerator.GetBytes(32);
+            File.WriteAllText(keyPath, Convert.ToBase64String(key));
+
+            // No .meta file exists yet
+            Assert.False(File.Exists(metaPath));
+
+            var svc = new EncryptionService(key, metaPath);
+
+            // .meta should now be created
+            Assert.True(File.Exists(metaPath));
+            var metadata = svc.GetKeyMetadata();
+            Assert.Equal(0, metadata.RotationCount);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
+    public void LoadOrCreateKeyMetadata_BackfillsFromFileTime()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "icc-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var keyPath = Path.Combine(tempDir, ".vault-key");
+            var metaPath = keyPath + ".meta";
+
+            var key = RandomNumberGenerator.GetBytes(32);
+            File.WriteAllText(keyPath, Convert.ToBase64String(key));
+
+            // Set a specific last write time to simulate an old key
+            var oldTime = new DateTime(2025, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(keyPath, oldTime);
+
+            var svc = new EncryptionService(key, metaPath);
+            var metadata = svc.GetKeyMetadata();
+
+            // Metadata should be backfilled from the key file's modification time
+            Assert.Equal(oldTime, metadata.CreatedUtc);
+            Assert.Equal(oldTime, metadata.RotatedUtc);
+            Assert.Equal(0, metadata.RotationCount);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
+    public void GetKeyAge_ReturnsCorrectAge()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "icc-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var keyPath = Path.Combine(tempDir, ".vault-key");
+            var metaPath = keyPath + ".meta";
+
+            var key = RandomNumberGenerator.GetBytes(32);
+            File.WriteAllText(keyPath, Convert.ToBase64String(key));
+
+            var rotatedUtc = DateTime.UtcNow.AddDays(-45);
+            var metadata = new KeyMetadata
+            {
+                CreatedUtc = rotatedUtc,
+                RotatedUtc = rotatedUtc,
+                RotationCount = 0
+            };
+            File.WriteAllText(metaPath, JsonSerializer.Serialize(metadata));
+
+            var svc = new EncryptionService(key, metaPath);
+            var age = svc.GetKeyAge();
+
+            Assert.True(age.TotalDays >= 44 && age.TotalDays <= 46,
+                $"Expected key age around 45 days but got {age.TotalDays:F1} days");
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
+    public void RotateKey_UpdatesMetadata()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "icc-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var keyPath = Path.Combine(tempDir, ".vault-key");
+            var metaPath = keyPath + ".meta";
+
+            var key = RandomNumberGenerator.GetBytes(32);
+            File.WriteAllText(keyPath, Convert.ToBase64String(key));
+
+            var oldTime = DateTime.UtcNow.AddDays(-30);
+            var metadata = new KeyMetadata
+            {
+                CreatedUtc = oldTime,
+                RotatedUtc = oldTime,
+                RotationCount = 2
+            };
+            File.WriteAllText(metaPath, JsonSerializer.Serialize(metadata));
+
+            var svc = new EncryptionService(key, metaPath);
+
+            svc.RotateKey();
+
+            var updatedMeta = svc.GetKeyMetadata();
+            Assert.Equal(3, updatedMeta.RotationCount);
+            Assert.True(updatedMeta.RotatedUtc > oldTime);
+            // CreatedUtc should remain unchanged
+            Assert.Equal(oldTime, updatedMeta.CreatedUtc);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
     }
 }
