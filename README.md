@@ -69,6 +69,8 @@ On first run, a default admin user is seeded. Change the default password after 
 | Key | Default | Description |
 |-----|---------|-------------|
 | `ScopedKeyService:CacheTtlSeconds` | `30` | TTL in seconds for the in-memory user-active and scoped-key caches in `ScopedKeyService`. Lower values reduce stale-data risk; higher values reduce repeated lookups. |
+| `BasicAuth:HashSecret` | _(none)_ | Base64-encoded Argon2 secret used as pepper for password hashing. **Required.** See [Authentication](#authentication) for setup and rotation. |
+| `BasicAuth:JwtSecret` | _(none)_ | Base64-encoded secret for signing JWT tokens. **Required.** See [Authentication](#authentication) for setup and rotation. |
 
 Set via environment variables, user secrets, or an `appsettings.json` file:
 
