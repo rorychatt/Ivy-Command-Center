@@ -99,8 +99,15 @@ public class KeyVaultApp : ViewBase
                                     }).Icon(Icons.Pencil).Variant(ButtonVariant.Outline),
                                     new Button("Delete", onClick: _ =>
                                     {
-                                        vault.DeleteMasterKey(key.Id);
-                                        client.Toast($"Key '{key.Name}' deleted.", "Key Vault");
+                                        try
+                                        {
+                                            vault.DeleteMasterKey(key.Id);
+                                            client.Toast($"Key '{key.Name}' deleted.", "Key Vault");
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                            client.Toast($"Failed to delete key: {ex.Message}", "Key Vault");
+                                        }
                                         refreshToken.Refresh();
                                     }).Icon(Icons.Trash).Variant(ButtonVariant.Destructive)
                                         .WithConfirm($"Delete key '{key.Name}'? This will also remove all associated resources and scoped keys.",
