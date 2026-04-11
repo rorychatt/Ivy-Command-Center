@@ -163,6 +163,13 @@ public class KeyVaultService : IKeyVaultService
         }
     }
 
+    public bool IsUsingDefaultCredentials()
+    {
+        return _data.Users.Count == 1
+            && _data.Users[0].Username == "admin"
+            && _data.Users[0].DisplayName == "Administrator";
+    }
+
     public void RotateEncryptionKey()
     {
         lock (_lock)
