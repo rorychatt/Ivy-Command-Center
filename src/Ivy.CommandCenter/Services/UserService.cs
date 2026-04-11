@@ -175,6 +175,7 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
 
         user.IsActive = true;
         vault.UpdateUser(user);
+        cacheInvalidator.InvalidateUserCache(userId);
     }
 
     public void DeleteUser(string userId)
