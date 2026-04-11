@@ -179,10 +179,11 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var key = _data.ScopedKeys.FirstOrDefault(s => s.Id == id);
-            if (key is not null)
+            var index = _data.ScopedKeys.FindIndex(s => s.Id == id);
+            if (index >= 0)
             {
-                key.IsRevoked = true;
+                var key = _data.ScopedKeys[index];
+                _data.ScopedKeys[index] = key with { IsRevoked = true };
                 Save();
             }
         }
