@@ -184,4 +184,33 @@ public class UserCliHandlerTests : IDisposable
         Assert.NotEqual(0, Environment.ExitCode);
         Environment.ExitCode = 0;
     }
+
+    [Fact]
+    public void Help_PrintsUsageSummary()
+    {
+        var originalOut = Console.Out;
+        using var sw = new StringWriter();
+        Console.SetOut(sw);
+
+        try
+        {
+            var args = new[] { "--help" };
+
+            var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+
+            Assert.True(handled);
+            Assert.Equal(0, Environment.ExitCode);
+
+            var output = sw.ToString();
+            Assert.Contains("--add-user", output);
+            Assert.Contains("--set-password", output);
+            Assert.Contains("--list-users", output);
+            Assert.Contains("--delete-user", output);
+            Assert.Contains("--help", output);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
 }
