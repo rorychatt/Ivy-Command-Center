@@ -77,7 +77,7 @@ public class KeyVaultServiceThreadSafetyTests
 
         svc.AddMasterKey(new MasterKey { Name = "Original", Value = "v1" });
 
-        var list = svc.GetMasterKeys();
+        var list = (List<MasterKey>)svc.GetMasterKeys();
         list.Add(new MasterKey { Name = "Injected", Value = "hack" });
 
         var actual = svc.GetMasterKeys();
