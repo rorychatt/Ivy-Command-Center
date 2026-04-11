@@ -22,8 +22,8 @@ public class KeyVaultService : IKeyVaultService
         SeedDefaults();
     }
 
-    internal KeyVaultService(IEncryptionService encryption, string vaultDir, string vaultPath)
-        : this(new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, vaultDir, vaultPath), encryption)
+    internal KeyVaultService(IEncryptionService encryption, string vaultDir, string vaultPath, ILogger<KeyVaultService>? logger = null)
+        : this(new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, vaultDir, vaultPath), encryption, logger)
     {
     }
 
@@ -37,6 +37,15 @@ public class KeyVaultService : IKeyVaultService
         lock (_lock)
         {
             var key = _data.MasterKeys.FirstOrDefault(k => k.Id == id);
+            return key is not null ? key with { } : null;
+        }
+    }
+
+    public MasterKey? GetMasterKeyByName(string name)
+    {
+        lock (_lock)
+        {
+            var key = _data.MasterKeys.FirstOrDefault(k => k.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
             return key is not null ? key with { } : null;
         }
     }
@@ -147,6 +156,15 @@ public class KeyVaultService : IKeyVaultService
         lock (_lock)
         {
             var key = _data.ScopedKeys.FirstOrDefault(s => s.Id == id);
+            return key is not null ? key with { Permissions = key.Permissions.Select(p => p with { }).ToList() } : null;
+        }
+    }
+
+    public ScopedKey? GetScopedKeyByToken(string token)
+    {
+        lock (_lock)
+        {
+            var key = _data.ScopedKeys.FirstOrDefault(s => s.Token == token);
             return key is not null ? key with { Permissions = key.Permissions.Select(p => p with { }).ToList() } : null;
         }
     }

@@ -14,7 +14,8 @@ server.Services.Configure<PasswordPolicyOptions>(
 server.Services.AddSingleton<EncryptionService>();
 server.Services.AddSingleton<IEncryptionService>(sp => sp.GetRequiredService<EncryptionService>());
 server.Services.AddSingleton<IVaultStore, JsonFileVaultStore>();
-server.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
+server.Services.AddSingleton<KeyVaultService>();
+server.Services.AddSingleton<IKeyVaultService>(sp => sp.GetRequiredService<KeyVaultService>());
 server.Services.AddSingleton<UserService>();
 server.Services.AddSingleton<IUserService>(sp => sp.GetRequiredService<UserService>());
 server.Services.AddSingleton<ScopedKeyService>();

@@ -136,6 +136,27 @@ public class KeyVaultServiceDuplicateIdTests
     }
 
     [Fact]
+    public void GetMasterKeyByName_CaseInsensitive_FindsMasterKey()
+    {
+        var store = new MockVaultStore();
+        var svc = new KeyVaultService(store, DummyEncryption);
+        svc.AddMasterKey(new MasterKey { Name = "MyKey", Provider = "AWS", Value = "val1" });
+
+        Assert.NotNull(svc.GetMasterKeyByName("mykey"));
+        Assert.NotNull(svc.GetMasterKeyByName("MYKEY"));
+        Assert.NotNull(svc.GetMasterKeyByName("MyKey"));
+    }
+
+    [Fact]
+    public void GetMasterKeyByName_ReturnsNull_WhenNotFound()
+    {
+        var store = new MockVaultStore();
+        var svc = new KeyVaultService(store, DummyEncryption);
+
+        Assert.Null(svc.GetMasterKeyByName("NonExistent"));
+    }
+
+    [Fact]
     public void AddMasterKey_UniqueId_Succeeds()
     {
         var store = new MockVaultStore();
