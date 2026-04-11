@@ -372,4 +372,23 @@ public class UserServiceTests : IDisposable
         Assert.Equal("Reactivated Name", updated.DisplayName);
         Assert.Equal("reactivated@example.com", updated.Email);
     }
+
+    [Fact]
+    public void SetPassword_NonExistentUser_Throws()
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.SetPassword("nonexistent-id", "password123"));
+
+        Assert.Contains("not found", ex.Message);
+    }
+
+    [Fact]
+    public void CreateUser_WithPassword_SetsPasswordHash()
+    {
+        var user = _userService.CreateUser("testuser", "Test", null, ["Admin"], "mypassword");
+
+        var stored = _vault.GetUser(user.Id)!;
+        Assert.NotNull(stored.PasswordHash);
+        Assert.StartsWith("$argon2", stored.PasswordHash);
+    }
 }
