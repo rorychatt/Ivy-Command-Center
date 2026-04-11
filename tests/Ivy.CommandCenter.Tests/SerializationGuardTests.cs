@@ -59,4 +59,43 @@ public class SerializationGuardTests
         Assert.DoesNotContain("\"maskedValue\"", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("5678", json);
     }
+
+    [Fact]
+    public void VaultData_FullStructure_NoSecretsInJson()
+    {
+        var data = new VaultData
+        {
+            MasterKeys = [new MasterKey
+            {
+                Id = "mk-001", Name = "Test", Provider = "AWS",
+                Value = "sk-super-secret-master-value",
+                EncryptedValue = "encrypted-blob"
+            }],
+            ScopedKeys = [new ScopedKey
+            {
+                Id = "sk-001", MasterKeyId = "mk-001", Label = "Test",
+                Token = "icc_super-secret-token",
+                EncryptedToken = "encrypted-blob"
+            }],
+            Resources = [],
+            Users = [new User { Username = "admin", DisplayName = "Admin" }],
+            Roles = [new Role { Name = "Admin" }]
+        };
+
+        var json = JsonSerializer.Serialize(data,
+            new JsonSerializerOptions { WriteIndented = true });
+
+        // Secrets must not appear
+        Assert.DoesNotContain("sk-super-secret-master-value", json);
+        Assert.DoesNotContain("icc_super-secret-token", json);
+        Assert.DoesNotContain("\"value\"", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("\"token\"", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("\"maskedValue\"", json, StringComparison.OrdinalIgnoreCase);
+
+        // Non-secret properties must still be present
+        Assert.Contains("mk-001", json);
+        Assert.Contains("sk-001", json);
+        Assert.Contains("encrypted-blob", json);
+        Assert.Contains("admin", json);
+    }
 }
