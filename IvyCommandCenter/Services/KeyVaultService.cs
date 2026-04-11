@@ -6,15 +6,20 @@ namespace IvyCommandCenter.Services;
 public class KeyVaultService
 {
     private readonly IVaultStore _store;
-    private readonly EncryptionService? _encryption;
+    private readonly EncryptionService _encryption;
     private VaultData _data;
 
-    public KeyVaultService(IVaultStore store, EncryptionService? encryption = null)
+    public KeyVaultService(IVaultStore store, EncryptionService encryption)
     {
         _store = store;
         _encryption = encryption;
         _data = _store.Load();
         SeedDefaults();
+    }
+
+    internal KeyVaultService(EncryptionService encryption, string vaultDir, string vaultPath)
+        : this(new JsonFileVaultStore(encryption, vaultDir, vaultPath), encryption)
+    {
     }
 
     public List<MasterKey> GetMasterKeys() => _data.MasterKeys;
@@ -110,9 +115,6 @@ public class KeyVaultService
 
     public void RotateEncryptionKey()
     {
-        if (_encryption is null)
-            throw new InvalidOperationException("EncryptionService is required for key rotation.");
-
         var oldKey = _encryption.RotateKey();
 
         foreach (var mk in _data.MasterKeys)
