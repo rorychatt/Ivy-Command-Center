@@ -91,6 +91,7 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
         {
             user.RoleNames.Add(roleName);
             vault.UpdateUser(user);
+            cacheInvalidator.InvalidateUserCache(userId);
         }
     }
 
@@ -102,6 +103,7 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
         if (user.RoleNames.Remove(roleName))
         {
             vault.UpdateUser(user);
+            cacheInvalidator.InvalidateUserCache(userId);
         }
     }
 
