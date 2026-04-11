@@ -35,7 +35,8 @@ public class KeyRotationCheckServiceTests
         File.WriteAllText(metaPath, JsonSerializer.Serialize(metadata));
 
         var encryption = new EncryptionService(key, metaPath);
-        var vault = new KeyVaultService(encryption, tempDir, vaultPath);
+        var store = new JsonFileVaultStore(encryption, tempDir, vaultPath);
+        var vault = new KeyVaultService(store, encryption);
 
         return (encryption, vault, tempDir);
     }

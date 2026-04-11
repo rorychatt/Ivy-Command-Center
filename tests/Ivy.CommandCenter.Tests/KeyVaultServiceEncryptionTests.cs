@@ -27,7 +27,7 @@ public class KeyVaultServiceEncryptionTests : IDisposable
             Directory.Delete(_tempDir, true);
     }
 
-    private KeyVaultService CreateService() => new(_encryption, _tempDir, _vaultPath);
+    private KeyVaultService CreateService() => new(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath), _encryption);
 
     [Fact]
     public void MasterKey_Value_RoundTrips_Through_SaveLoad()
@@ -114,7 +114,7 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         svc.RotateEncryptionKey();
 
         // Reload with the same encryption service (which now has the new key)
-        var svc2 = new KeyVaultService(_encryption, _tempDir, _vaultPath);
+        var svc2 = new KeyVaultService(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath), _encryption);
 
         // All master key values should round-trip
         Assert.Equal("secret-value-1", svc2.GetMasterKey(mk1.Id)!.Value);
@@ -123,6 +123,30 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         // All scoped key tokens should round-trip
         Assert.Equal(token1, svc2.GetScopedKey(sk1.Id)!.Token);
         Assert.Equal(token2, svc2.GetScopedKey(sk2.Id)!.Token);
+    }
+
+    [Fact]
+    public void ScopedKey_MaskedToken_LongerThan4Chars_ShowsFirst4WithAsterisks()
+    {
+        var sk = new ScopedKey { Token = "icc_abc123xyz" };
+        Assert.Equal("icc_*********", sk.MaskedToken);
+    }
+
+    [Fact]
+    public void ScopedKey_MaskedToken_4OrFewerChars_ShowsAllAsterisks()
+    {
+        var sk = new ScopedKey { Token = "abcd" };
+        Assert.Equal("****", sk.MaskedToken);
+
+        var sk2 = new ScopedKey { Token = "ab" };
+        Assert.Equal("**", sk2.MaskedToken);
+    }
+
+    [Fact]
+    public void ScopedKey_MaskedToken_EmptyToken_ReturnsEmptyString()
+    {
+        var sk = new ScopedKey { Token = "" };
+        Assert.Equal("", sk.MaskedToken);
     }
 
     [Fact]
