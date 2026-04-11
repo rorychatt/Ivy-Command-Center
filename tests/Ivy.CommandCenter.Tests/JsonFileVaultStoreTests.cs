@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
 using Xunit;
@@ -28,7 +29,7 @@ public class JsonFileVaultStoreTests : IDisposable
             Directory.Delete(_tempDir, true);
     }
 
-    private JsonFileVaultStore CreateStore() => new(_encryption, _tempDir, _vaultPath);
+    private JsonFileVaultStore CreateStore() => new(_encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath);
 
     [Fact]
     public void Load_ReturnsEmptyData_WhenFileMissing()
@@ -100,7 +101,7 @@ public class JsonFileVaultStoreTests : IDisposable
     {
         var nestedDir = Path.Combine(_tempDir, "nested", "dir");
         var nestedPath = Path.Combine(nestedDir, "vault.json");
-        var store = new JsonFileVaultStore(_encryption, nestedDir, nestedPath);
+        var store = new JsonFileVaultStore(_encryption, NullLogger<JsonFileVaultStore>.Instance, nestedDir, nestedPath);
 
         store.Save(new VaultData());
 

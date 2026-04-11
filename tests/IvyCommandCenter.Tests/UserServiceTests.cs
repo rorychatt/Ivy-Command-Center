@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging.Abstractions;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
 
@@ -16,8 +17,8 @@ public class UserServiceTests : IDisposable
         Directory.CreateDirectory(_tempDir);
         var encryption = new EncryptionService(RandomNumberGenerator.GetBytes(32));
         var vaultPath = Path.Combine(_tempDir, "vault.json");
-        var store = new JsonFileVaultStore(encryption, _tempDir, vaultPath);
-        _vault = new KeyVaultService(store);
+        var store = new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, vaultPath);
+        _vault = new KeyVaultService(store, encryption);
         _userService = new UserService(_vault);
     }
 

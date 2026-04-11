@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
 using Xunit;
@@ -64,8 +65,8 @@ public class MigrationTests : IDisposable
         File.WriteAllText(_vaultPath, legacyJson);
 
         // Load should pick up the plaintext Token via migration
-        var store = new JsonFileVaultStore(_encryption, _tempDir, _vaultPath);
-        var svc = new KeyVaultService(store);
+        var store = new JsonFileVaultStore(_encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath);
+        var svc = new KeyVaultService(store, _encryption);
         var sk = svc.GetScopedKey("sk1");
         Assert.NotNull(sk);
         Assert.Equal("icc_legacy-plaintext-token", sk!.Token);
@@ -79,8 +80,8 @@ public class MigrationTests : IDisposable
         Assert.Contains("EncryptedToken", savedJson);
 
         // Reload and verify token is still accessible
-        var store2 = new JsonFileVaultStore(_encryption, _tempDir, _vaultPath);
-        var svc2 = new KeyVaultService(store2);
+        var store2 = new JsonFileVaultStore(_encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath);
+        var svc2 = new KeyVaultService(store2, _encryption);
         var reloaded = svc2.GetScopedKey("sk1");
         Assert.NotNull(reloaded);
         Assert.Equal("icc_legacy-plaintext-token", reloaded!.Token);

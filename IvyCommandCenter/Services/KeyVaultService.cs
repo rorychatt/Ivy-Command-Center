@@ -6,11 +6,13 @@ namespace IvyCommandCenter.Services;
 public class KeyVaultService
 {
     private readonly IVaultStore _store;
+    private readonly EncryptionService _encryption;
     private VaultData _data;
 
-    public KeyVaultService(IVaultStore store)
+    public KeyVaultService(IVaultStore store, EncryptionService encryption)
     {
         _store = store;
+        _encryption = encryption;
         _data = _store.Load();
         SeedDefaults();
     }
