@@ -79,6 +79,83 @@ public class JsonFileVaultStoreDecryptionFailureTests : IDisposable
     }
 
     [Fact]
+    public void Load_MasterKey_DecryptionFails_SetsDecryptionFailedTrue()
+    {
+        var key1 = RandomNumberGenerator.GetBytes(32);
+        var encryption1 = new EncryptionService(key1);
+
+        var store1 = new JsonFileVaultStore(encryption1, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath);
+        var data = new VaultData();
+        data.MasterKeys.Add(new MasterKey { Name = "TestKey", Provider = "AWS", Value = "secret-value" });
+        store1.Save(data);
+
+        var key2 = RandomNumberGenerator.GetBytes(32);
+        var encryption2 = new EncryptionService(key2);
+
+        var store2 = new JsonFileVaultStore(encryption2, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath);
+        var loaded = store2.Load();
+
+        Assert.Single(loaded.MasterKeys);
+        Assert.True(loaded.MasterKeys[0].DecryptionFailed);
+        Assert.Equal("", loaded.MasterKeys[0].Value);
+    }
+
+    [Fact]
+    public void Load_ScopedKey_DecryptionFails_SetsDecryptionFailedTrue()
+    {
+        var key1 = RandomNumberGenerator.GetBytes(32);
+        var encryption1 = new EncryptionService(key1);
+
+        var store1 = new JsonFileVaultStore(encryption1, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath);
+        var data = new VaultData();
+        data.ScopedKeys.Add(new ScopedKey
+        {
+            MasterKeyId = "mk1",
+            Label = "Test Scope",
+            Token = "icc_test-token-value"
+        });
+        store1.Save(data);
+
+        var key2 = RandomNumberGenerator.GetBytes(32);
+        var encryption2 = new EncryptionService(key2);
+
+        var store2 = new JsonFileVaultStore(encryption2, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath);
+        var loaded = store2.Load();
+
+        Assert.Single(loaded.ScopedKeys);
+        Assert.True(loaded.ScopedKeys[0].DecryptionFailed);
+        Assert.Equal("", loaded.ScopedKeys[0].Token);
+    }
+
+    [Fact]
+    public void Load_SuccessfulDecryption_DecryptionFailedIsFalse()
+    {
+        var key = RandomNumberGenerator.GetBytes(32);
+        var encryption = new EncryptionService(key);
+
+        var store = new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath);
+        var data = new VaultData();
+        data.MasterKeys.Add(new MasterKey { Name = "TestKey", Provider = "AWS", Value = "secret-value" });
+        data.ScopedKeys.Add(new ScopedKey
+        {
+            MasterKeyId = "mk1",
+            Label = "Test Scope",
+            Token = "icc_test-token"
+        });
+        store.Save(data);
+
+        var loaded = store.Load();
+
+        Assert.Single(loaded.MasterKeys);
+        Assert.False(loaded.MasterKeys[0].DecryptionFailed);
+        Assert.Equal("secret-value", loaded.MasterKeys[0].Value);
+
+        Assert.Single(loaded.ScopedKeys);
+        Assert.False(loaded.ScopedKeys[0].DecryptionFailed);
+        Assert.Equal("icc_test-token", loaded.ScopedKeys[0].Token);
+    }
+
+    [Fact]
     public void Load_WithCorruptedEncryption_LogsWarning()
     {
         // Encrypt with key1

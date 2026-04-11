@@ -29,6 +29,9 @@ public class MasterKey
     public string EncryptedValue { get; set; } = "";
 
     [JsonIgnore]
+    public bool DecryptionFailed { get; set; }
+
+    [JsonIgnore]
     public string MaskedValue => TokenMasking.Mask(Value, position: MaskPosition.Suffix);
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
