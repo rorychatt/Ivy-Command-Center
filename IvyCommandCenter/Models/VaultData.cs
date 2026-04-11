@@ -1,6 +1,6 @@
 namespace IvyCommandCenter.Models;
 
-internal class VaultData
+public class VaultData
 {
     public List<MasterKey> MasterKeys { get; set; } = [];
     public List<Resource> Resources { get; set; } = [];
