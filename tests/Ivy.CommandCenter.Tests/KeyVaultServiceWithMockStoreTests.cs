@@ -24,7 +24,7 @@ public class KeyVaultServiceWithMockStoreTests
     public void AddMasterKey_CallsSave()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store);
+        var svc = new KeyVaultService(store, new EncryptionService());
         var initialSaveCount = store.SaveCount;
 
         svc.AddMasterKey(new MasterKey { Name = "Test", Provider = "AWS", Value = "val" });
@@ -36,7 +36,7 @@ public class KeyVaultServiceWithMockStoreTests
     public void DeleteMasterKey_CallsSave()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store);
+        var svc = new KeyVaultService(store, new EncryptionService());
         var key = new MasterKey { Name = "Test", Provider = "AWS", Value = "val" };
         svc.AddMasterKey(key);
         var countAfterAdd = store.SaveCount;
@@ -50,7 +50,7 @@ public class KeyVaultServiceWithMockStoreTests
     public void AddResource_CallsSave()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store);
+        var svc = new KeyVaultService(store, new EncryptionService());
         var initialSaveCount = store.SaveCount;
 
         svc.AddResource(new Resource { MasterKeyId = "mk1", Name = "Res", Path = "/test" });
@@ -62,7 +62,7 @@ public class KeyVaultServiceWithMockStoreTests
     public void AddScopedKey_GeneratesTokenAndCallsSave()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store);
+        var svc = new KeyVaultService(store, new EncryptionService());
         var initialSaveCount = store.SaveCount;
 
         var sk = new ScopedKey { MasterKeyId = "mk1", Label = "Test" };
@@ -76,7 +76,7 @@ public class KeyVaultServiceWithMockStoreTests
     public void AddUser_CallsSave()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store);
+        var svc = new KeyVaultService(store, new EncryptionService());
         var initialSaveCount = store.SaveCount;
 
         svc.AddUser(new User { Username = "test", DisplayName = "Test" });
@@ -88,7 +88,7 @@ public class KeyVaultServiceWithMockStoreTests
     public void AddRole_CallsSave()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store);
+        var svc = new KeyVaultService(store, new EncryptionService());
         var initialSaveCount = store.SaveCount;
 
         svc.AddRole(new Role { Name = "TestRole", Description = "Test" });
@@ -100,7 +100,7 @@ public class KeyVaultServiceWithMockStoreTests
     public void SeedDefaults_CreatesAdminRoleAndUser()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store);
+        var svc = new KeyVaultService(store, new EncryptionService());
 
         Assert.Single(svc.GetRoles());
         Assert.Equal("Admin", svc.GetRoles()[0].Name);
