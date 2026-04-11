@@ -13,6 +13,6 @@ public interface IUserService
     bool CheckAccess(string userId, string resourceId, AllowedActions action);
     void DeactivateUser(string userId, User? user = null);
     void ReactivateUser(string userId, User? user = null);
-    void DeleteUser(string userId);
+    void DeleteUser(string userId, User? user = null);
     bool IsDefaultPassword(string userId);
 }

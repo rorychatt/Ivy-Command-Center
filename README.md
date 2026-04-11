@@ -34,6 +34,25 @@ dotnet user-secrets set "BasicAuth:JwtSecret" "<base64-encoded-secret>"
 
 > **Note:** `BasicAuth:Users` is no longer used. Login validates against vault-stored users managed through the Command Center UI. If you have this secret configured, it can be safely removed.
 
+### Generating Secrets
+
+Generate a random 32-byte base64-encoded secret:
+
+```bash
+# macOS / Linux
+openssl rand -base64 32
+
+# PowerShell (Windows / cross-platform)
+[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Max 256 }) -as [byte[]])
+```
+
+Then set both secrets:
+
+```bash
+dotnet user-secrets set "BasicAuth:HashSecret" "$(openssl rand -base64 32)"
+dotnet user-secrets set "BasicAuth:JwtSecret" "$(openssl rand -base64 32)"
+```
+
 ### Default Admin
 
 On first run, a default admin user is seeded. Change the default password after initial setup.
