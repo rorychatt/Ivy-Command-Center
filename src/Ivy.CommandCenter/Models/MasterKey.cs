@@ -11,7 +11,7 @@ public enum ResourceType
     Custom
 }
 
-public class MasterKey
+public record MasterKey
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
 
