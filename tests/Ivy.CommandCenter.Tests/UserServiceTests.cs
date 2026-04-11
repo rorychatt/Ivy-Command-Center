@@ -444,7 +444,7 @@ public class UserServiceTests : IDisposable
     public void IsDefaultPassword_ReturnsTrueForAdminDefault()
     {
         var admin = _vault.GetUsers().First(u => u.Username == "admin");
-        _userService.SetPassword(admin.Id, "admin");
+        _userService.SetPassword(admin.Id, "admin", bypassPolicy: true);
 
         Assert.True(_userService.IsDefaultPassword(admin.Id));
     }
@@ -453,7 +453,7 @@ public class UserServiceTests : IDisposable
     public void IsDefaultPassword_ReturnsFalseAfterChange()
     {
         var admin = _vault.GetUsers().First(u => u.Username == "admin");
-        _userService.SetPassword(admin.Id, "admin");
+        _userService.SetPassword(admin.Id, "admin", bypassPolicy: true);
 
         Assert.True(_userService.IsDefaultPassword(admin.Id));
 
@@ -593,21 +593,21 @@ public class UserServiceTests : IDisposable
     [Fact]
     public void ChangeOwnPassword_CorrectCurrentPassword_UpdatesHash()
     {
-        _userService.CreateUser("testuser", "Test", null, ["Admin"], "oldpass");
+        _userService.CreateUser("testuser", "Test", null, ["Admin"], "oldpass1");
 
-        _userService.ChangeOwnPassword("testuser", "oldpass", "newpass");
+        _userService.ChangeOwnPassword("testuser", "oldpass1", "newpass1");
 
-        Assert.True(_userService.VerifyPassword("testuser", "newpass"));
-        Assert.False(_userService.VerifyPassword("testuser", "oldpass"));
+        Assert.True(_userService.VerifyPassword("testuser", "newpass1"));
+        Assert.False(_userService.VerifyPassword("testuser", "oldpass1"));
     }
 
     [Fact]
     public void ChangeOwnPassword_WrongCurrentPassword_ThrowsArgumentException()
     {
-        _userService.CreateUser("testuser", "Test", null, ["Admin"], "oldpass");
+        _userService.CreateUser("testuser", "Test", null, ["Admin"], "oldpass1");
 
         var ex = Assert.Throws<ArgumentException>(() =>
-            _userService.ChangeOwnPassword("testuser", "wrongpass", "newpass"));
+            _userService.ChangeOwnPassword("testuser", "wrongpass", "newpass1"));
 
         Assert.Contains("incorrect", ex.Message);
     }
