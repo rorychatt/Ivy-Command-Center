@@ -56,6 +56,7 @@ public class JsonFileVaultStore : IVaultStore
                     {
                         _logger.LogWarning("Failed to decrypt MasterKey '{Name}' (ID: {Id}) — value set to empty. The encryption key may have changed.", mk.Name, mk.Id);
                         mk.Value = "";
+                        mk.DecryptionFailed = true;
                     }
                 }
             }
@@ -72,6 +73,7 @@ public class JsonFileVaultStore : IVaultStore
                     {
                         _logger.LogWarning("Failed to decrypt ScopedKey '{Label}' (ID: {Id}) — token set to empty. The encryption key may have changed.", sk.Label, sk.Id);
                         sk.Token = "";
+                        sk.DecryptionFailed = true;
                     }
                 }
                 else if (legacyTokens.TryGetValue(sk.Id, out var legacyToken) && !string.IsNullOrEmpty(legacyToken))

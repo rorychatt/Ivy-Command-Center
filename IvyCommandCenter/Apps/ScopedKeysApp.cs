@@ -78,13 +78,15 @@ public class ScopedKeysApp : ViewBase
                                     new Button(showTokenFor.Value == scopedKey.Id ? "Hide" : "Reveal", onClick: _ =>
                                         showTokenFor.Set(showTokenFor.Value == scopedKey.Id ? null : scopedKey.Id))
                                         .Icon(showTokenFor.Value == scopedKey.Id ? Icons.EyeOff : Icons.Eye)
-                                        .Variant(ButtonVariant.Outline),
+                                        .Variant(ButtonVariant.Outline)
+                                        .Disabled(scopedKey.DecryptionFailed),
                                     new Button("Copy", onClick: _ =>
                                     {
                                         client.CopyToClipboard(scopedKey.Token);
                                         copiedTokenId.Set(scopedKey.Id);
                                         client.Toast("Token copied to clipboard.", "Scoped Keys");
-                                    }).Icon(Icons.Copy).Variant(ButtonVariant.Outline),
+                                    }).Icon(Icons.Copy).Variant(ButtonVariant.Outline)
+                                        .Disabled(scopedKey.DecryptionFailed),
                                     scopedKey.IsActive
                                         ? new Button("Revoke", onClick: _ =>
                                         {
@@ -103,7 +105,11 @@ public class ScopedKeysApp : ViewBase
                                     }).Icon(Icons.Trash).Variant(ButtonVariant.Ghost)
                                         .WithConfirm($"Delete scoped key '{scopedKey.Label}'?",
                                             "Confirm Delete", confirmLabel: "Delete", destructive: true)
-                                ).Gap(2).AlignContent(Align.Center)
+                                ).Gap(2).AlignContent(Align.Center),
+                                scopedKey.DecryptionFailed
+                                    ? new Callout("Decryption failed — this token could not be read.")
+                                        .Variant(CalloutVariant.Warning)
+                                    : null
                             )
                         );
                     })

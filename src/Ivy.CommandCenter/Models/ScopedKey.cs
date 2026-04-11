@@ -19,6 +19,9 @@ public class ScopedKey
 
     public string EncryptedToken { get; set; } = "";
 
+    [JsonIgnore]
+    public bool DecryptionFailed { get; set; }
+
     public List<Permission> Permissions { get; set; } = [];
 
     public DateTime? ExpiresAt { get; set; }
