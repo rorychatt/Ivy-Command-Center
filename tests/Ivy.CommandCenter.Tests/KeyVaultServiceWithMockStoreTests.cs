@@ -128,4 +128,36 @@ public class KeyVaultServiceWithMockStoreTests
         Assert.Single(svc.GetUsers());
         Assert.Equal("admin", svc.GetUsers()[0].Username);
     }
+
+    [Fact]
+    public void NeedsSetup_ReturnsTrueWhenSetupNotCompleted()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+
+        Assert.True(svc.NeedsSetup());
+    }
+
+    [Fact]
+    public void NeedsSetup_ReturnsFalseAfterCompleteSetup()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+
+        svc.CompleteSetup();
+
+        Assert.False(svc.NeedsSetup());
+    }
+
+    [Fact]
+    public void CompleteSetup_CallsSave()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        var countBefore = store.SaveCount;
+
+        svc.CompleteSetup();
+
+        Assert.True(store.SaveCount > countBefore);
+    }
 }

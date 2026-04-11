@@ -34,9 +34,6 @@ server.UseWebApplication(app =>
     if (admin is not null && string.IsNullOrEmpty(admin.PasswordHash))
     {
         userService.SetPassword(admin.Id, "admin");
-        Console.ForegroundColor = ConsoleColor.Yellow;
-        Console.WriteLine("WARNING: Default admin password set to 'admin'. Change it immediately.");
-        Console.ResetColor();
     }
 });
 
