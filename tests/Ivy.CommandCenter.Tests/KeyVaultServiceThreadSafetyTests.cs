@@ -77,11 +77,11 @@ public class KeyVaultServiceThreadSafetyTests
 
         svc.AddMasterKey(new MasterKey { Name = "Original", Value = "v1" });
 
-        var list = svc.GetMasterKeys();
-        list.Add(new MasterKey { Name = "Injected", Value = "hack" });
+        var snapshot = svc.GetMasterKeys();
+        var countBefore = snapshot.Count;
 
-        var actual = svc.GetMasterKeys();
-        Assert.Single(actual);
-        Assert.Equal("Original", actual[0].Name);
+        svc.AddMasterKey(new MasterKey { Name = "Second", Value = "v2" });
+
+        Assert.Equal(countBefore, snapshot.Count);
     }
 }

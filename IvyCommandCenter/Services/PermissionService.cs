@@ -4,7 +4,7 @@ namespace IvyCommandCenter.Services;
 
 public class PermissionService(IKeyVaultService vault)
 {
-    public List<Resource> GetAvailableResources(string masterKeyId)
+    public IReadOnlyList<Resource> GetAvailableResources(string masterKeyId)
     {
         return vault.GetResources(masterKeyId);
     }
