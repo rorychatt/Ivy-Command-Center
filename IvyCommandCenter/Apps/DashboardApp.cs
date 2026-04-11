@@ -18,12 +18,17 @@ public class DashboardApp : ViewBase
         var activeScoped = scopedKeys.Where(k => k.IsActive).ToList();
         var recentKeys = scopedKeys.OrderByDescending(k => k.CreatedAt).Take(5).ToList();
 
+        var userService = UseService<IUserService>();
         var isDefault = vault.IsUsingDefaultCredentials();
+        var admin = vault.GetUsers().FirstOrDefault(u => u.Username == "admin");
+        var hasDefaultPassword = admin is not null && userService.IsDefaultPassword(admin.Id);
 
         return Layout.Vertical(
-            isDefault
+            isDefault || hasDefaultPassword
                 ? Callout.Warning(
-                    "Default credentials detected. Create additional users or change the admin username in the Users tab before deploying to production.",
+                    hasDefaultPassword
+                        ? "Default admin password detected. Change it immediately in the Setup Wizard tab."
+                        : "Default credentials detected. Create additional users or change the admin username in the Users tab before deploying to production.",
                     "Security Warning")
                 : null,
             Text.H2("Command Center"),

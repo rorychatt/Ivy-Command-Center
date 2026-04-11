@@ -29,6 +29,10 @@ public interface IKeyVaultService
     // Credential detection
     bool IsUsingDefaultCredentials();
 
+    // Setup wizard
+    bool NeedsSetup();
+    void CompleteSetup();
+
     // Encryption
     void RotateEncryptionKey();
     Task RotateEncryptionKeyAsync(IProgress<string>? progress = null);
@@ -36,6 +40,7 @@ public interface IKeyVaultService
     // User CRUD
     IReadOnlyList<User> GetUsers();
     User? GetUser(string id);
+    User? GetUserByUsername(string username);
     void AddUser(User user);
     void UpdateUser(User user);
     void DeleteUser(string id);
