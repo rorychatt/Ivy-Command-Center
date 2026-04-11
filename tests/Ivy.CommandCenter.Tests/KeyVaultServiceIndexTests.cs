@@ -96,6 +96,71 @@ public class KeyVaultServiceIndexTests
     }
 
     [Fact]
+    public void GetMasterKeyByName_AfterAdd_ReturnsKey()
+    {
+        var store = new MockVaultStore();
+        var svc = new KeyVaultService(store, DummyEncryption);
+
+        var key = new MasterKey { Name = "TestKey", Provider = "AWS", Value = "secret" };
+        svc.AddMasterKey(key);
+
+        var result = svc.GetMasterKeyByName("TestKey");
+        Assert.NotNull(result);
+        Assert.Equal(key.Id, result.Id);
+        Assert.Equal("TestKey", result.Name);
+    }
+
+    [Fact]
+    public void GetMasterKeyByName_CaseInsensitive_ReturnsKey()
+    {
+        var store = new MockVaultStore();
+        var svc = new KeyVaultService(store, DummyEncryption);
+
+        var key = new MasterKey { Name = "TestKey", Provider = "AWS", Value = "secret" };
+        svc.AddMasterKey(key);
+
+        var result = svc.GetMasterKeyByName("testkey");
+        Assert.NotNull(result);
+        Assert.Equal(key.Id, result.Id);
+
+        var result2 = svc.GetMasterKeyByName("TESTKEY");
+        Assert.NotNull(result2);
+        Assert.Equal(key.Id, result2.Id);
+    }
+
+    [Fact]
+    public void GetMasterKeyByName_AfterDelete_ReturnsNull()
+    {
+        var store = new MockVaultStore();
+        var svc = new KeyVaultService(store, DummyEncryption);
+
+        var key = new MasterKey { Name = "TestKey", Provider = "AWS", Value = "secret" };
+        svc.AddMasterKey(key);
+        svc.DeleteMasterKey(key.Id);
+
+        Assert.Null(svc.GetMasterKeyByName("TestKey"));
+    }
+
+    [Fact]
+    public void GetMasterKeyByName_AfterUpdate_WithNameChange_ReturnsUpdatedKey()
+    {
+        var store = new MockVaultStore();
+        var svc = new KeyVaultService(store, DummyEncryption);
+
+        var key = new MasterKey { Name = "OldName", Provider = "AWS", Value = "secret" };
+        svc.AddMasterKey(key);
+
+        var updated = key with { Name = "NewName" };
+        svc.UpdateMasterKey(updated);
+
+        Assert.Null(svc.GetMasterKeyByName("OldName"));
+        var result = svc.GetMasterKeyByName("NewName");
+        Assert.NotNull(result);
+        Assert.Equal(key.Id, result.Id);
+        Assert.Equal("NewName", result.Name);
+    }
+
+    [Fact]
     public void DeleteMasterKey_CascadeDelete_ResourceIndexRebuilt()
     {
         var store = new MockVaultStore();
