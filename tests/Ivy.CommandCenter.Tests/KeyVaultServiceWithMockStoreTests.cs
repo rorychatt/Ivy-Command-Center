@@ -101,6 +101,20 @@ public class KeyVaultServiceWithMockStoreTests
     }
 
     [Fact]
+    public void GetUsers_Returns_Snapshot_Not_Live_Reference()
+    {
+        var store = new MockVaultStore();
+        var svc = new KeyVaultService(store, DummyEncryption);
+        svc.AddUser(new User { Id = "u1", Username = "alice" });
+        var snapshot = svc.GetUsers();
+        var countBefore = snapshot.Count;
+
+        svc.AddUser(new User { Id = "u2", Username = "bob" });
+
+        Assert.Equal(countBefore, snapshot.Count);
+    }
+
+    [Fact]
     public void SeedDefaults_CreatesAdminRoleAndUser()
     {
         var store = new MockVaultStore();

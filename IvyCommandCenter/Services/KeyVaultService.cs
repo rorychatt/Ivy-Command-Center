@@ -23,7 +23,7 @@ public class KeyVaultService : IKeyVaultService
     {
     }
 
-    public List<MasterKey> GetMasterKeys()
+    public IReadOnlyList<MasterKey> GetMasterKeys()
     {
         lock (_lock) { return _data.MasterKeys.ToList(); }
     }
@@ -68,7 +68,7 @@ public class KeyVaultService : IKeyVaultService
         }
     }
 
-    public List<Resource> GetResources(string? masterKeyId = null)
+    public IReadOnlyList<Resource> GetResources(string? masterKeyId = null)
     {
         lock (_lock)
         {
@@ -120,7 +120,7 @@ public class KeyVaultService : IKeyVaultService
         }
     }
 
-    public List<ScopedKey> GetScopedKeys(string? masterKeyId = null)
+    public IReadOnlyList<ScopedKey> GetScopedKeys(string? masterKeyId = null)
     {
         lock (_lock)
         {
@@ -235,7 +235,7 @@ public class KeyVaultService : IKeyVaultService
 
     // --- User CRUD ---
 
-    public List<User> GetUsers()
+    public IReadOnlyList<User> GetUsers()
     {
         lock (_lock) { return _data.Users.ToList(); }
     }
@@ -282,7 +282,7 @@ public class KeyVaultService : IKeyVaultService
 
     // --- Role CRUD ---
 
-    public List<Role> GetRoles()
+    public IReadOnlyList<Role> GetRoles()
     {
         lock (_lock) { return _data.Roles.ToList(); }
     }
