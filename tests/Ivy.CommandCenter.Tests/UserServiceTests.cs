@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
 
-namespace IvyCommandCenter.Tests;
+namespace Ivy.CommandCenter.Tests;
 
 public class UserServiceTests : IDisposable
 {
@@ -307,5 +307,41 @@ public class UserServiceTests : IDisposable
         _vault.UpdateUser(admin);
 
         Assert.False(_vault.IsUsingDefaultCredentials());
+    }
+
+    [Fact]
+    public void DeactivateUser_WithProvidedUser_UsesProvidedObject()
+    {
+        var user = _userService.CreateUser("testuser", "Original Name", "orig@example.com", ["Admin"]);
+
+        // Mutate the user object before passing to DeactivateUser
+        user.DisplayName = "Updated Name";
+        user.Email = "updated@example.com";
+
+        _userService.DeactivateUser(user.Id, user);
+
+        var updated = _vault.GetUser(user.Id)!;
+        Assert.False(updated.IsActive);
+        Assert.Equal("Updated Name", updated.DisplayName);
+        Assert.Equal("updated@example.com", updated.Email);
+    }
+
+    [Fact]
+    public void ReactivateUser_WithProvidedUser_UsesProvidedObject()
+    {
+        var user = _userService.CreateUser("testuser", "Original Name", "orig@example.com", ["Admin"]);
+        _userService.DeactivateUser(user.Id);
+
+        // Re-read and mutate before reactivating
+        var deactivated = _vault.GetUser(user.Id)!;
+        deactivated.DisplayName = "Reactivated Name";
+        deactivated.Email = "reactivated@example.com";
+
+        _userService.ReactivateUser(deactivated.Id, deactivated);
+
+        var updated = _vault.GetUser(user.Id)!;
+        Assert.True(updated.IsActive);
+        Assert.Equal("Reactivated Name", updated.DisplayName);
+        Assert.Equal("reactivated@example.com", updated.Email);
     }
 }

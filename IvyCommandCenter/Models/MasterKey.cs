@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using IvyCommandCenter.Helpers;
 
 namespace IvyCommandCenter.Models;
 
@@ -28,9 +29,7 @@ public class MasterKey
     public string EncryptedValue { get; set; } = "";
 
     [JsonIgnore]
-    public string MaskedValue => Value.Length > 4
-        ? new string('*', Value.Length - 4) + Value[^4..]
-        : new string('*', Value.Length);
+    public string MaskedValue => TokenMasking.Mask(Value, position: MaskPosition.Suffix);
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

@@ -12,16 +12,16 @@ public class JsonFileVaultStore : IVaultStore
     private static readonly string DefaultVaultPath = Path.Combine(DefaultVaultDir, "vault.json");
 
     private readonly object _lock = new();
-    private readonly EncryptionService _encryption;
+    private readonly IEncryptionService _encryption;
     private readonly string _vaultDir;
     private readonly string _vaultPath;
 
-    public JsonFileVaultStore(EncryptionService encryption)
+    public JsonFileVaultStore(IEncryptionService encryption)
         : this(encryption, DefaultVaultDir, DefaultVaultPath)
     {
     }
 
-    internal JsonFileVaultStore(EncryptionService encryption, string vaultDir, string vaultPath)
+    internal JsonFileVaultStore(IEncryptionService encryption, string vaultDir, string vaultPath)
     {
         _encryption = encryption;
         _vaultDir = vaultDir;
@@ -85,6 +85,8 @@ public class JsonFileVaultStore : IVaultStore
             File.Move(tempPath, _vaultPath, overwrite: true);
         }
     }
+
+    public void RotateEncryptionKey() => _encryption.RotateKey();
 
     private static Dictionary<string, string> ExtractLegacyTokens(string json)
     {

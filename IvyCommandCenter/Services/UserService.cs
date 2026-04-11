@@ -96,9 +96,9 @@ public class UserService(IKeyVaultService vault)
         return false;
     }
 
-    public void DeactivateUser(string userId)
+    public void DeactivateUser(string userId, User? user = null)
     {
-        var user = vault.GetUser(userId)
+        user ??= vault.GetUser(userId)
             ?? throw new ArgumentException($"User '{userId}' not found.");
 
         user.IsActive = false;
@@ -113,9 +113,9 @@ public class UserService(IKeyVaultService vault)
         }
     }
 
-    public void ReactivateUser(string userId)
+    public void ReactivateUser(string userId, User? user = null)
     {
-        var user = vault.GetUser(userId)
+        user ??= vault.GetUser(userId)
             ?? throw new ArgumentException($"User '{userId}' not found.");
 
         user.IsActive = true;
