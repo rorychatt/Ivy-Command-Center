@@ -630,7 +630,7 @@ public class UserServiceTests : IDisposable
                 ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
-        var svc = new UserService(_vault, config, tracker);
+        var svc = new UserService(_vault, config, tracker, Options.Create(new PasswordPolicyOptions()));
 
         _vault.AddRole(new Role { Name = "Reader", Description = "Read-only access" });
         var user = svc.CreateUser("cachetest1", null, null, ["Admin"]);
@@ -650,7 +650,7 @@ public class UserServiceTests : IDisposable
                 ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
-        var svc = new UserService(_vault, config, tracker);
+        var svc = new UserService(_vault, config, tracker, Options.Create(new PasswordPolicyOptions()));
 
         _vault.AddRole(new Role { Name = "Reader" });
         var user = svc.CreateUser("cachetest2", null, null, ["Admin", "Reader"]);
@@ -658,6 +658,56 @@ public class UserServiceTests : IDisposable
         svc.RemoveRole(user.Id, "Reader");
 
         Assert.Contains(user.Id, tracker.InvalidatedUserIds);
+    }
+
+    [Fact]
+    public void SetPassword_SetsPasswordChangedAt()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+        Assert.Null(user.PasswordChangedAt);
+
+        var before = DateTime.UtcNow;
+        _userService.SetPassword(user.Id, "newpass123");
+        var after = DateTime.UtcNow;
+
+        var stored = _vault.GetUser(user.Id)!;
+        Assert.NotNull(stored.PasswordChangedAt);
+        Assert.InRange(stored.PasswordChangedAt!.Value, before, after);
+    }
+
+    [Fact]
+    public void ChangeOwnPassword_SetsPasswordChangedAt()
+    {
+        _userService.CreateUser("testuser", null, null, ["Admin"], "oldpass12");
+
+        var before = DateTime.UtcNow;
+        _userService.ChangeOwnPassword("testuser", "oldpass12", "newpass12");
+        var after = DateTime.UtcNow;
+
+        var stored = _vault.GetUserByUsername("testuser")!;
+        Assert.NotNull(stored.PasswordChangedAt);
+        Assert.InRange(stored.PasswordChangedAt!.Value, before, after);
+    }
+
+    [Fact]
+    public void CreateUser_WithPassword_SetsPasswordChangedAt()
+    {
+        var before = DateTime.UtcNow;
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"], "password123");
+        var after = DateTime.UtcNow;
+
+        var stored = _vault.GetUser(user.Id)!;
+        Assert.NotNull(stored.PasswordChangedAt);
+        Assert.InRange(stored.PasswordChangedAt!.Value, before, after);
+    }
+
+    [Fact]
+    public void CreateUser_WithoutPassword_LeavesPasswordChangedAtNull()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        var stored = _vault.GetUser(user.Id)!;
+        Assert.Null(stored.PasswordChangedAt);
     }
 
     private class TrackingCacheInvalidator : IUserCacheInvalidator
