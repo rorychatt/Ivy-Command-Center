@@ -1,9 +1,12 @@
+using System.Collections.Concurrent;
 using IvyCommandCenter.Models;
 
 namespace IvyCommandCenter.Services;
 
 public class ScopedKeyService(IKeyVaultService vault, UserService userService)
 {
+    private static readonly TimeSpan UserCacheTtl = TimeSpan.FromSeconds(30);
+    private readonly ConcurrentDictionary<string, (bool isActive, DateTime cachedAt)> _userActiveCache = new();
     public ScopedKey CreateScopedKey(string masterKeyId, string label, List<Permission> permissions, DateTime? expiresAt, string? createdByUserId = null)
     {
         var masterKey = vault.GetMasterKey(masterKeyId)
@@ -59,8 +62,7 @@ public class ScopedKeyService(IKeyVaultService vault, UserService userService)
 
         if (key.CreatedByUserId is not null)
         {
-            var creator = vault.GetUser(key.CreatedByUserId);
-            if (creator is null || !creator.IsActive)
+            if (!IsCreatorActive(key.CreatedByUserId))
                 return false;
         }
 
@@ -72,4 +74,26 @@ public class ScopedKeyService(IKeyVaultService vault, UserService userService)
     }
 
     public void RevokeKey(string id) => vault.RevokeScopedKey(id);
+
+    public void InvalidateUserCache(string? userId = null)
+    {
+        if (userId is not null)
+            _userActiveCache.TryRemove(userId, out _);
+        else
+            _userActiveCache.Clear();
+    }
+
+    private bool IsCreatorActive(string userId)
+    {
+        if (_userActiveCache.TryGetValue(userId, out var cached)
+            && DateTime.UtcNow - cached.cachedAt < UserCacheTtl)
+        {
+            return cached.isActive;
+        }
+
+        var user = vault.GetUser(userId);
+        var isActive = user?.IsActive ?? false;
+        _userActiveCache[userId] = (isActive, DateTime.UtcNow);
+        return isActive;
+    }
 }
