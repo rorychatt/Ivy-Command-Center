@@ -302,4 +302,86 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         // Now should re-fetch and see deactivated user
         Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
     }
+
+    [Fact]
+    public void ValidateAccess_CachesScopedKeys_ReturnsConsistentResults()
+    {
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Cached SK",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        // First call populates cache
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Repeated calls within TTL return the same result from cache
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Invalid tokens still return false (cache miss for unknown token triggers vault read)
+        Assert.False(_scopedKeyService.ValidateAccess("unknown-token", resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void InvalidateScopedKeyCache_ForcesRefresh()
+    {
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Inv SK",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        // Populate cache
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Revoke directly in vault (bypassing service)
+        _vault.RevokeScopedKey(key.Id);
+
+        // Invalidate the scoped key cache
+        _scopedKeyService.InvalidateScopedKeyCache();
+
+        // Now should re-fetch and see revoked key
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void RevokeKey_InvalidatesCache()
+    {
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Revoke SK",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        // Validate to populate cache
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Revoke through the service (should invalidate cache)
+        _scopedKeyService.RevokeKey(key.Id);
+
+        // Should return false immediately (cache was invalidated)
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void CreateScopedKey_InvalidatesCache()
+    {
+        var resourceId = GetTestResourceId();
+
+        // Validate a non-existent token to populate cache
+        Assert.False(_scopedKeyService.ValidateAccess("nonexistent-token", resourceId, AllowedActions.Read));
+
+        // Create a new key (should invalidate cache)
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "New SK",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        // Should be immediately accessible (cache was invalidated by CreateScopedKey)
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
 }
