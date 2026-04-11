@@ -1,6 +1,7 @@
 using Ivy;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
+using Microsoft.Extensions.Options;
 
 namespace IvyCommandCenter.Apps;
 
@@ -86,11 +87,15 @@ public class SelfServiceChangePasswordDialog(
         var newPassword = UseState("");
         var confirmPassword = UseState("");
 
+        var passwordPolicy = UseService<IOptions<PasswordPolicyOptions>>();
+
         return Layout.Vertical(
             Layout.Vertical(
                 Text.Label("Current Password"),
                 currentPassword.ToPasswordInput("Enter current password")
             ).Gap(1),
+
+            Text.Muted(passwordPolicy.Value.GetPolicySummary()),
 
             Layout.Vertical(
                 Text.Label("New Password"),

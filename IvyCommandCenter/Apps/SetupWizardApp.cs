@@ -1,5 +1,7 @@
 using Ivy;
+using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
+using Microsoft.Extensions.Options;
 
 namespace IvyCommandCenter.Apps;
 
@@ -11,6 +13,7 @@ public class SetupWizardApp : ViewBase
         var vault = UseService<IKeyVaultService>();
         var userService = UseService<IUserService>();
         var client = UseService<IClientProvider>();
+        var passwordPolicy = UseService<IOptions<PasswordPolicyOptions>>();
 
         var newPassword = UseState("");
         var confirmPassword = UseState("");
@@ -43,6 +46,7 @@ public class SetupWizardApp : ViewBase
             new Card(
                 Layout.Vertical(
                     Text.H3("Change Admin Password"),
+                    Text.Muted(passwordPolicy.Value.GetPolicySummary()),
                     newPassword.ToPasswordInput().WithField().Label("New Password"),
                     confirmPassword.ToPasswordInput().WithField().Label("Confirm Password"),
                     validation != null && !validation.IsValid

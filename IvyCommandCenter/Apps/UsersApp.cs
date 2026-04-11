@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Ivy;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
+using Microsoft.Extensions.Options;
 
 namespace IvyCommandCenter.Apps;
 
@@ -155,7 +156,8 @@ public class CreateUserDialog(
 
             Layout.Vertical(
                 Text.Label("Password (optional)"),
-                password.ToPasswordInput("Enter password")
+                password.ToPasswordInput("Enter password"),
+                Text.Muted(UseService<IOptions<PasswordPolicyOptions>>().Value.GetPolicySummary())
             ).Gap(1),
 
             Text.H3("Assign Roles"),
@@ -314,7 +316,11 @@ public class ChangePasswordDialog(
             ? userService.ValidatePassword(newPassword.Value)
             : null;
 
+        var passwordPolicy = UseService<IOptions<PasswordPolicyOptions>>();
+
         return Layout.Vertical(
+            Text.Muted(passwordPolicy.Value.GetPolicySummary()),
+
             Layout.Vertical(
                 Text.Label("New Password"),
                 newPassword.ToPasswordInput("Enter new password")
