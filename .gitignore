@@ -50,3 +50,6 @@ coverage/
 
 ## NuGet (legacy)
 project.lock.json
+
+## SDK pinning rollback
+global.json.bak
