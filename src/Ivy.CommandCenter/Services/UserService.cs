@@ -1,10 +1,18 @@
+using System.Security.Cryptography;
+using System.Text;
+using Isopoh.Cryptography.Argon2;
 using Ivy.CommandCenter.Models;
+using Microsoft.Extensions.Configuration;
 
 namespace Ivy.CommandCenter.Services;
 
-public class UserService(IKeyVaultService vault) : IUserService
+public class UserService(IKeyVaultService vault, IConfiguration configuration) : IUserService
 {
-    public User CreateUser(string username, string? displayName, string? email, List<string> roleNames)
+    private readonly byte[]? _hashSecret = configuration["BasicAuth:HashSecret"] is { } secret
+        ? Convert.FromBase64String(secret)
+        : null;
+
+    public User CreateUser(string username, string? displayName, string? email, List<string> roleNames, string? password = null)
     {
         if (vault.GetUsers().Any(u => u.Username.Equals(username, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException($"Username '{username}' is already taken.");
@@ -23,8 +31,53 @@ public class UserService(IKeyVaultService vault) : IUserService
             RoleNames = roleNames
         };
 
+        if (password is not null)
+            user.PasswordHash = HashPassword(password);
+
         vault.AddUser(user);
         return user;
+    }
+
+    public void SetPassword(string userId, string password)
+    {
+        var user = vault.GetUser(userId)
+            ?? throw new ArgumentException($"User '{userId}' not found.");
+
+        user.PasswordHash = HashPassword(password);
+        vault.UpdateUser(user);
+    }
+
+    public bool VerifyPassword(string username, string password)
+    {
+        var user = vault.GetUsers()
+            .FirstOrDefault(u => u.Username.Equals(username, StringComparison.OrdinalIgnoreCase));
+
+        if (user is null || !user.IsActive || string.IsNullOrEmpty(user.PasswordHash))
+            return false;
+
+        return Argon2.Verify(user.PasswordHash, new Argon2Config
+        {
+            Password = Encoding.UTF8.GetBytes(password),
+            Secret = _hashSecret ?? [],
+        });
+    }
+
+    private string HashPassword(string password)
+    {
+        var config = new Argon2Config
+        {
+            Password = Encoding.UTF8.GetBytes(password),
+            Secret = _hashSecret ?? [],
+            Type = Argon2Type.DataIndependentAddressing,
+            MemoryCost = 65536,
+            TimeCost = 3,
+            Lanes = 4,
+            HashLength = 32,
+            Salt = RandomNumberGenerator.GetBytes(16),
+        };
+        using var argon2 = new Argon2(config);
+        using var hash = argon2.Hash();
+        return config.EncodeString(hash.Buffer);
     }
 
     public void AssignRole(string userId, string roleName)
