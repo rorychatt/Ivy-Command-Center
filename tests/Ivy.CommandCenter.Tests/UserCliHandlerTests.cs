@@ -29,7 +29,10 @@ public class UserCliHandlerTests : IDisposable
                 ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
-        var userService = new UserService(vault, config);
+        var cacheInvalidator = new DeferredCacheInvalidator();
+        var userService = new UserService(vault, config, cacheInvalidator);
+        var scopedKeyService = new ScopedKeyService(vault, userService);
+        cacheInvalidator.Target = scopedKeyService;
 
         var services = new ServiceCollection();
         services.AddSingleton<IKeyVaultService>(vault);
