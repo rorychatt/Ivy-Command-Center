@@ -179,10 +179,11 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var key = _data.ScopedKeys.FirstOrDefault(s => s.Id == id);
-            if (key is not null)
+            var index = _data.ScopedKeys.FindIndex(s => s.Id == id);
+            if (index >= 0)
             {
-                key.IsRevoked = true;
+                var key = _data.ScopedKeys[index];
+                _data.ScopedKeys[index] = key with { IsRevoked = true };
                 Save();
             }
         }
@@ -204,6 +205,20 @@ public class KeyVaultService : IKeyVaultService
             && _data.Users[0].DisplayName == "Administrator";
     }
 
+    public bool NeedsSetup()
+    {
+        lock (_lock) { return !_data.SetupCompleted; }
+    }
+
+    public void CompleteSetup()
+    {
+        lock (_lock)
+        {
+            _data.SetupCompleted = true;
+            Save();
+        }
+    }
+
     public void RotateEncryptionKey()
     {
         lock (_lock)
@@ -218,36 +233,40 @@ public class KeyVaultService : IKeyVaultService
         var oldKey = _encryption.RotateKey();
         progress?.Report("Encryption key rotated. Re-encrypting vault entries...");
 
-        var masterKeys = _data.MasterKeys.ToList();
-        var scopedKeys = _data.ScopedKeys.ToList();
-        var total = masterKeys.Count(k => !string.IsNullOrEmpty(k.EncryptedValue))
-                  + scopedKeys.Count(k => !string.IsNullOrEmpty(k.EncryptedToken));
-        var count = 0;
-
         await Task.Run(() =>
         {
-            foreach (var key in masterKeys)
+            lock (_lock)
             {
-                if (!string.IsNullOrEmpty(key.EncryptedValue))
+                var masterKeys = _data.MasterKeys.ToList();
+                var scopedKeys = _data.ScopedKeys.ToList();
+                var total = masterKeys.Count(k => !string.IsNullOrEmpty(k.EncryptedValue))
+                          + scopedKeys.Count(k => !string.IsNullOrEmpty(k.EncryptedToken));
+                var count = 0;
+
+                foreach (var key in masterKeys)
                 {
-                    key.EncryptedValue = _encryption.ReEncrypt(key.EncryptedValue, oldKey);
-                    count++;
-                    progress?.Report($"Re-encrypted {count}/{total} entries...");
+                    if (!string.IsNullOrEmpty(key.EncryptedValue))
+                    {
+                        key.EncryptedValue = _encryption.ReEncrypt(key.EncryptedValue, oldKey);
+                        count++;
+                        progress?.Report($"Re-encrypted {count}/{total} entries...");
+                    }
                 }
-            }
-            foreach (var key in scopedKeys)
-            {
-                if (!string.IsNullOrEmpty(key.EncryptedToken))
+                foreach (var key in scopedKeys)
                 {
-                    key.EncryptedToken = _encryption.ReEncrypt(key.EncryptedToken, oldKey);
-                    count++;
-                    progress?.Report($"Re-encrypted {count}/{total} entries...");
+                    if (!string.IsNullOrEmpty(key.EncryptedToken))
+                    {
+                        key.EncryptedToken = _encryption.ReEncrypt(key.EncryptedToken, oldKey);
+                        count++;
+                        progress?.Report($"Re-encrypted {count}/{total} entries...");
+                    }
                 }
+
+                Save();
             }
         });
 
-        Save();
-        progress?.Report($"Done. {count} entries re-encrypted successfully.");
+        progress?.Report($"Done. Re-encryption completed successfully.");
     }
 
     private static string GenerateToken()
@@ -275,6 +294,11 @@ public class KeyVaultService : IKeyVaultService
             var user = _data.Users.FirstOrDefault(u => u.Id == id);
             return user is not null ? user with { RoleNames = [.. user.RoleNames] } : null;
         }
+    }
+
+    public User? GetUserByUsername(string username)
+    {
+        lock (_lock) { return _data.Users.FirstOrDefault(u => u.Username.Equals(username, StringComparison.OrdinalIgnoreCase)); }
     }
 
     public void AddUser(User user)

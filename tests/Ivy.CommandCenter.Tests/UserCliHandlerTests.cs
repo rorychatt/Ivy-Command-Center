@@ -29,8 +29,8 @@ public class UserCliHandlerTests : IDisposable
                 ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
-        var scopedKeyService = new ScopedKeyService(vault, null!);
-        var userService = new UserService(vault, config, scopedKeyService);
+        var cacheInvalidator = new DeferredCacheInvalidator();
+        var userService = new UserService(vault, config, cacheInvalidator);
 
         var services = new ServiceCollection();
         services.AddSingleton<IKeyVaultService>(vault);
@@ -110,5 +110,78 @@ public class UserCliHandlerTests : IDisposable
         var handled = UserCliHandler.TryHandle(args, _serviceProvider);
 
         Assert.False(handled);
+    }
+
+    [Fact]
+    public void ListUsers_ReturnsAllUsers()
+    {
+        _userService.CreateUser("alice", null, null, ["Admin"], "pass1");
+        _userService.CreateUser("bob", null, null, ["Admin"], "pass2");
+
+        var args = new[] { "--list-users" };
+
+        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+
+        Assert.True(handled);
+        Assert.Equal(0, Environment.ExitCode);
+    }
+
+    [Fact]
+    public void DeleteUser_ValidUsername_RemovesUser()
+    {
+        _userService.CreateUser("alice", null, null, ["Admin"], "pass1");
+        _userService.CreateUser("toremove", null, null, ["Admin"], "pass2");
+
+        var args = new[] { "--delete-user", "toremove" };
+
+        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+
+        Assert.True(handled);
+        Assert.Equal(0, Environment.ExitCode);
+        Assert.Null(_vault.GetUsers().FirstOrDefault(u => u.Username == "toremove"));
+    }
+
+    [Fact]
+    public void DeleteUser_UnknownUsername_ReturnsError()
+    {
+        var args = new[] { "--delete-user", "nonexistent" };
+
+        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+
+        Assert.True(handled);
+        Assert.NotEqual(0, Environment.ExitCode);
+        Environment.ExitCode = 0;
+    }
+
+    [Fact]
+    public void DeleteUser_LastAdmin_ReturnsError()
+    {
+        // The vault seeds an "admin" user by default — ensure it's the only admin
+        var adminUser = _vault.GetUsers().FirstOrDefault(u =>
+            u.Username.Equals("admin", StringComparison.OrdinalIgnoreCase));
+        Assert.NotNull(adminUser);
+
+        var args = new[] { "--delete-user", "admin" };
+
+        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+
+        Assert.True(handled);
+        Assert.NotEqual(0, Environment.ExitCode);
+        // User should still exist
+        Assert.NotNull(_vault.GetUsers().FirstOrDefault(u =>
+            u.Username.Equals("admin", StringComparison.OrdinalIgnoreCase)));
+        Environment.ExitCode = 0;
+    }
+
+    [Fact]
+    public void DeleteUser_MissingUsername_ReturnsError()
+    {
+        var args = new[] { "--delete-user" };
+
+        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+
+        Assert.True(handled);
+        Assert.NotEqual(0, Environment.ExitCode);
+        Environment.ExitCode = 0;
     }
 }
