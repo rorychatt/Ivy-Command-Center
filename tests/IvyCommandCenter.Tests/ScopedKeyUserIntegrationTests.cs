@@ -1,0 +1,154 @@
+using System.Security.Cryptography;
+using IvyCommandCenter.Models;
+using IvyCommandCenter.Services;
+
+namespace IvyCommandCenter.Tests;
+
+public class ScopedKeyUserIntegrationTests : IDisposable
+{
+    private readonly string _tempDir;
+    private readonly KeyVaultService _vault;
+    private readonly UserService _userService;
+    private readonly ScopedKeyService _scopedKeyService;
+    private readonly string _masterKeyId;
+
+    public ScopedKeyUserIntegrationTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"icc-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempDir);
+        var encryption = new EncryptionService(RandomNumberGenerator.GetBytes(32));
+        var vaultPath = Path.Combine(_tempDir, "vault.json");
+        _vault = new KeyVaultService(encryption, _tempDir, vaultPath);
+        _userService = new UserService(_vault);
+        _scopedKeyService = new ScopedKeyService(_vault, _userService);
+
+        // Create a master key and resource for testing
+        var masterKey = new MasterKey { Name = "TestKey", Provider = "Test", Value = "test-value" };
+        _vault.AddMasterKey(masterKey);
+        _masterKeyId = masterKey.Id;
+
+        _vault.AddResource(new Resource
+        {
+            MasterKeyId = _masterKeyId,
+            Name = "TestResource",
+            Kind = ResourceKind.Table,
+            Path = "/test"
+        });
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_tempDir))
+            Directory.Delete(_tempDir, true);
+    }
+
+    private string GetTestResourceId() => _vault.GetResources(_masterKeyId).First().Id;
+
+    [Fact]
+    public void CreateScopedKey_WithUser_StoresCreatedByUserId()
+    {
+        var user = _userService.CreateUser("testuser", "Test", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Test Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        Assert.Equal(user.Id, key.CreatedByUserId);
+    }
+
+    [Fact]
+    public void CreateScopedKey_PermissionsWithinUserScope_Succeeds()
+    {
+        // Admin role has wildcard (*) => AllowedActions.All
+        // Create a role with Read|Write on a specific resource
+        var resourceId = GetTestResourceId();
+        _vault.AddRole(new Role
+        {
+            Name = "ReadWriter",
+            Permissions = [new RolePermission { ResourceId = resourceId, Actions = AllowedActions.Read | AllowedActions.Write }]
+        });
+        var user = _userService.CreateUser("rw-user", null, null, ["ReadWriter"]);
+
+        // Request only Read — within scope
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Read Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        Assert.NotNull(key);
+        Assert.Equal(user.Id, key.CreatedByUserId);
+    }
+
+    [Fact]
+    public void CreateScopedKey_PermissionsExceedUserScope_Throws()
+    {
+        var resourceId = GetTestResourceId();
+        _vault.AddRole(new Role
+        {
+            Name = "ReadOnly",
+            Permissions = [new RolePermission { ResourceId = resourceId, Actions = AllowedActions.Read }]
+        });
+        var user = _userService.CreateUser("readonly-user", null, null, ["ReadOnly"]);
+
+        // Request Write — exceeds Read-only scope
+        var ex = Assert.Throws<UnauthorizedAccessException>(() =>
+            _scopedKeyService.CreateScopedKey(
+                _masterKeyId, "Write Key",
+                [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Write }],
+                null, user.Id));
+
+        Assert.Contains("lacks required actions", ex.Message);
+    }
+
+    [Fact]
+    public void CreateScopedKey_WithoutUser_SkipsValidation()
+    {
+        var resourceId = GetTestResourceId();
+
+        // null userId — any permissions allowed (backward compat)
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "No-user Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.All }],
+            null, null);
+
+        Assert.NotNull(key);
+        Assert.Null(key.CreatedByUserId);
+    }
+
+    [Fact]
+    public void CreateScopedKey_InactiveUser_Throws()
+    {
+        var user = _userService.CreateUser("inactive-user", null, null, ["Admin"]);
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        var resourceId = GetTestResourceId();
+
+        var ex = Assert.Throws<UnauthorizedAccessException>(() =>
+            _scopedKeyService.CreateScopedKey(
+                _masterKeyId, "Bad Key",
+                [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+                null, user.Id));
+
+        Assert.Contains("inactive", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateAccess_StillWorksIndependently()
+    {
+        var resourceId = GetTestResourceId();
+
+        // Create a key without user context
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Token Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read | AllowedActions.Write }],
+            null);
+
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Write));
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Delete));
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, "nonexistent", AllowedActions.Read));
+    }
+}
