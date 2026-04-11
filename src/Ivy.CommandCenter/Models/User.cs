@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace Ivy.CommandCenter.Models;
 
-public class User
+public record User
 {
     public string Id { get; set; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLower();
     [Required] public string Username { get; set; } = "";
