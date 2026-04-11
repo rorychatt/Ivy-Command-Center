@@ -17,6 +17,11 @@ public class KeyVaultService : IKeyVaultService
         SeedDefaults();
     }
 
+    internal KeyVaultService(EncryptionService encryption, string vaultDir, string vaultPath)
+        : this(new JsonFileVaultStore(encryption, vaultDir, vaultPath), encryption)
+    {
+    }
+
     public List<MasterKey> GetMasterKeys() => _data.MasterKeys;
 
     public MasterKey? GetMasterKey(string id) => _data.MasterKeys.FirstOrDefault(k => k.Id == id);

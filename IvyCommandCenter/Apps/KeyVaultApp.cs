@@ -38,8 +38,26 @@ public class KeyVaultApp : ViewBase
         return Layout.Vertical(
             Layout.Horizontal(
                 Text.H2("Key Vault"),
-                new Button("Add Key", onClick: _ => showCreate.Set(true))
-                    .Icon(Icons.Plus).Variant(ButtonVariant.Primary)
+                Layout.Horizontal(
+                    new Button("Rotate Encryption Key", onClick: _ =>
+                    {
+                        try
+                        {
+                            vault.RotateEncryptionKey();
+                            client.Toast("Encryption key rotated successfully. Old key backed up to .vault-key.bak.", "Key Vault");
+                            refreshToken.Refresh();
+                        }
+                        catch (Exception ex)
+                        {
+                            client.Toast($"Key rotation failed: {ex.Message}", "Key Vault");
+                        }
+                    }).Icon(Icons.RefreshCw).Variant(ButtonVariant.Outline)
+                        .WithConfirm(
+                            "This will generate a new encryption key and re-encrypt all vault entries. A backup of the old key will be saved to .vault-key.bak. Continue?",
+                            "Confirm Key Rotation", confirmLabel: "Rotate", destructive: true),
+                    new Button("Add Key", onClick: _ => showCreate.Set(true))
+                        .Icon(Icons.Plus).Variant(ButtonVariant.Primary)
+                ).Gap(2)
             ).AlignContent(Align.SpaceBetween).Width(Size.Full()),
 
             keys.Count == 0

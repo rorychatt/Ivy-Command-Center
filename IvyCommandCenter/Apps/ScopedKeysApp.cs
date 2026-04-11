@@ -74,9 +74,7 @@ public class ScopedKeysApp : ViewBase
                                         ? "Copied!"
                                         : showTokenFor.Value == scopedKey.Id
                                             ? scopedKey.Token
-                                            : scopedKey.Token.Length > 4
-                                                ? scopedKey.Token[..4] + new string('*', scopedKey.Token.Length - 4)
-                                                : new string('*', scopedKey.Token.Length)),
+                                            : scopedKey.MaskedToken),
                                     new Button(showTokenFor.Value == scopedKey.Id ? "Hide" : "Reveal", onClick: _ =>
                                         showTokenFor.Set(showTokenFor.Value == scopedKey.Id ? null : scopedKey.Id))
                                         .Icon(showTokenFor.Value == scopedKey.Id ? Icons.EyeOff : Icons.Eye)
