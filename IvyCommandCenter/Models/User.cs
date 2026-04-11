@@ -10,6 +10,7 @@ public class User
     public string? DisplayName { get; set; }
     public string? Email { get; set; }
     public List<string> RoleNames { get; set; } = [];
+    public string? PasswordHash { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.Extensions.Logging.Abstractions;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
+using Microsoft.Extensions.Configuration;
 
 namespace Ivy.CommandCenter.Tests;
 
@@ -19,7 +20,13 @@ public class UserServiceTests : IDisposable
         var vaultPath = Path.Combine(_tempDir, "vault.json");
         var store = new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, vaultPath);
         _vault = new KeyVaultService(store, encryption);
-        _userService = new UserService(_vault);
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            })
+            .Build();
+        _userService = new UserService(_vault, config);
     }
 
     public void Dispose()
@@ -283,6 +290,26 @@ public class UserServiceTests : IDisposable
             _userService.DeactivateUser("nonexistent-id"));
 
         Assert.Contains("not found", ex.Message);
+    }
+
+    [Fact]
+    public void SetPassword_StoresArgon2Hash()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+        _userService.SetPassword(user.Id, "password123");
+
+        var stored = _vault.GetUser(user.Id)!;
+        Assert.NotNull(stored.PasswordHash);
+        Assert.StartsWith("$argon2", stored.PasswordHash);
+    }
+
+    [Fact]
+    public void VerifyPassword_InactiveUser_ReturnsFalse()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"], "password123");
+        _userService.DeactivateUser(user.Id);
+
+        Assert.False(_userService.VerifyPassword("testuser", "password123"));
     }
 
     [Fact]
