@@ -14,4 +14,5 @@ public interface IUserService
     void DeactivateUser(string userId, User? user = null);
     void ReactivateUser(string userId, User? user = null);
     void DeleteUser(string userId);
+    bool IsDefaultPassword(string userId);
 }

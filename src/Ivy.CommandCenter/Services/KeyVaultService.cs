@@ -177,6 +177,20 @@ public class KeyVaultService : IKeyVaultService
             && _data.Users[0].DisplayName == "Administrator";
     }
 
+    public bool NeedsSetup()
+    {
+        lock (_lock) { return !_data.SetupCompleted; }
+    }
+
+    public void CompleteSetup()
+    {
+        lock (_lock)
+        {
+            _data.SetupCompleted = true;
+            Save();
+        }
+    }
+
     public void RotateEncryptionKey()
     {
         lock (_lock)
