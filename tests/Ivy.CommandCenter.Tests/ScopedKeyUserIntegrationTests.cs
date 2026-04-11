@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging.Abstractions;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
 
@@ -18,7 +19,7 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         Directory.CreateDirectory(_tempDir);
         var encryption = new EncryptionService(RandomNumberGenerator.GetBytes(32));
         var vaultPath = Path.Combine(_tempDir, "vault.json");
-        var store = new JsonFileVaultStore(encryption, _tempDir, vaultPath);
+        var store = new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, vaultPath);
         _vault = new KeyVaultService(store, encryption);
         _userService = new UserService(_vault);
         _scopedKeyService = new ScopedKeyService(_vault, _userService);
@@ -221,5 +222,77 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         }
 
         Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ValidateAccess_CachesUserActiveStatus_DoesNotCallGetUserRepeatedly()
+    {
+        var user = _userService.CreateUser("cached-user", "Cached", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Cached Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // First call populates cache
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate user in vault — cache should still return true within TTL
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Second call within TTL should return cached (true) value
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void InvalidateUserCache_ForcesRefresh()
+    {
+        var user = _userService.CreateUser("invalidate-user", "Inv", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Inv Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate user
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Without invalidation, cache would still return true — invalidate to force refresh
+        _scopedKeyService.InvalidateUserCache(user.Id);
+
+        // Now should re-fetch and see deactivated user
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void InvalidateUserCache_ClearsAll_ForcesRefresh()
+    {
+        var user = _userService.CreateUser("clearall-user", "Clear", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Clear Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate user
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Clear entire cache
+        _scopedKeyService.InvalidateUserCache();
+
+        // Now should re-fetch and see deactivated user
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
     }
 }

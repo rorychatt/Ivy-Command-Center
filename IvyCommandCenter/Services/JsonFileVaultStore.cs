@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using IvyCommandCenter.Models;
 
 namespace IvyCommandCenter.Services;
@@ -13,17 +15,19 @@ public class JsonFileVaultStore : IVaultStore
 
     private readonly object _lock = new();
     private readonly IEncryptionService _encryption;
+    private readonly ILogger<JsonFileVaultStore> _logger;
     private readonly string _vaultDir;
     private readonly string _vaultPath;
 
-    public JsonFileVaultStore(IEncryptionService encryption)
-        : this(encryption, DefaultVaultDir, DefaultVaultPath)
+    public JsonFileVaultStore(IEncryptionService encryption, ILogger<JsonFileVaultStore> logger)
+        : this(encryption, logger, DefaultVaultDir, DefaultVaultPath)
     {
     }
 
-    internal JsonFileVaultStore(IEncryptionService encryption, string vaultDir, string vaultPath)
+    internal JsonFileVaultStore(IEncryptionService encryption, ILogger<JsonFileVaultStore> logger, string vaultDir, string vaultPath)
     {
         _encryption = encryption;
+        _logger = logger;
         _vaultDir = vaultDir;
         _vaultPath = vaultPath;
     }
@@ -43,14 +47,32 @@ public class JsonFileVaultStore : IVaultStore
             foreach (var mk in data.MasterKeys)
             {
                 if (!string.IsNullOrEmpty(mk.EncryptedValue))
-                    mk.Value = _encryption.Decrypt(mk.EncryptedValue);
+                {
+                    try
+                    {
+                        mk.Value = _encryption.Decrypt(mk.EncryptedValue);
+                    }
+                    catch (AuthenticationTagMismatchException)
+                    {
+                        _logger.LogWarning("Failed to decrypt MasterKey '{Name}' (ID: {Id}) — value set to empty. The encryption key may have changed.", mk.Name, mk.Id);
+                        mk.Value = "";
+                    }
+                }
             }
 
             foreach (var sk in data.ScopedKeys)
             {
                 if (!string.IsNullOrEmpty(sk.EncryptedToken))
                 {
-                    sk.Token = _encryption.Decrypt(sk.EncryptedToken);
+                    try
+                    {
+                        sk.Token = _encryption.Decrypt(sk.EncryptedToken);
+                    }
+                    catch (AuthenticationTagMismatchException)
+                    {
+                        _logger.LogWarning("Failed to decrypt ScopedKey '{Label}' (ID: {Id}) — token set to empty. The encryption key may have changed.", sk.Label, sk.Id);
+                        sk.Token = "";
+                    }
                 }
                 else if (legacyTokens.TryGetValue(sk.Id, out var legacyToken) && !string.IsNullOrEmpty(legacyToken))
                 {

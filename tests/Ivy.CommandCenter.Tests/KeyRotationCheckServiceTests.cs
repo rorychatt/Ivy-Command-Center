@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using IvyCommandCenter.Services;
 using Xunit;
 
@@ -35,7 +36,7 @@ public class KeyRotationCheckServiceTests
         File.WriteAllText(metaPath, JsonSerializer.Serialize(metadata));
 
         var encryption = new EncryptionService(key, metaPath);
-        var store = new JsonFileVaultStore(encryption, tempDir, vaultPath);
+        var store = new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, tempDir, vaultPath);
         var vault = new KeyVaultService(store, encryption);
 
         return (encryption, vault, tempDir);
@@ -55,6 +56,64 @@ public class KeyRotationCheckServiceTests
             var metaAfter = encryption.GetKeyMetadata();
             Assert.Equal(metaBefore.RotationCount, metaAfter.RotationCount);
             Assert.Equal(metaBefore.RotatedUtc, metaAfter.RotatedUtc);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
+    public void CheckAndRotate_PolicyDisabled_LogsDisabledMessage()
+    {
+        var (encryption, vault, tempDir) = CreateServices(DateTime.UtcNow.AddDays(-100));
+        try
+        {
+            var policy = new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate = false };
+
+            var output = new StringWriter();
+            Console.SetOut(output);
+            try
+            {
+                KeyRotationCheckService.CheckAndRotate(encryption, vault, policy);
+            }
+            finally
+            {
+                Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+            }
+
+            var text = output.ToString();
+            Assert.Contains("[Info] Running key rotation check...", text);
+            Assert.Contains("[Info] Key rotation policy is disabled (MaxAgeDays=0). Skipping check.", text);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
+    public void CheckAndRotate_KeyFresh_LogsNoRotationNeeded()
+    {
+        var (encryption, vault, tempDir) = CreateServices(DateTime.UtcNow);
+        try
+        {
+            var policy = new KeyRotationPolicy { MaxAgeDays = 90, AutoRotate = false };
+
+            var output = new StringWriter();
+            Console.SetOut(output);
+            try
+            {
+                KeyRotationCheckService.CheckAndRotate(encryption, vault, policy);
+            }
+            finally
+            {
+                Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+            }
+
+            var text = output.ToString();
+            Assert.Contains("[Info] Running key rotation check...", text);
+            Assert.Contains("No rotation needed.", text);
         }
         finally
         {
