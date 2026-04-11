@@ -144,4 +144,30 @@ public class EncryptionServiceTests
         // Attempting to decrypt old ciphertext with the new key should fail
         Assert.ThrowsAny<Exception>(() => svc.Decrypt(encrypted));
     }
+
+    [Fact]
+    public void RotateKey_WithInMemoryKey_DoesNotWriteToDisk()
+    {
+        var keyPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ".ivy-command-center", ".vault-key");
+
+        // Record the state before the test
+        var existedBefore = File.Exists(keyPath);
+        var contentBefore = existedBefore ? File.ReadAllText(keyPath) : null;
+
+        var svc = CreateService(); // Uses internal constructor — no _keyPath
+
+        svc.RotateKey();
+
+        // The key file should not have been modified
+        if (existedBefore)
+        {
+            Assert.Equal(contentBefore, File.ReadAllText(keyPath));
+        }
+        else
+        {
+            Assert.False(File.Exists(keyPath), "RotateKey() created a key file from an in-memory-only instance");
+        }
+    }
 }
