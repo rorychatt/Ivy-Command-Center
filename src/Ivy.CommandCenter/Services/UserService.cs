@@ -3,11 +3,12 @@ using System.Text;
 using Isopoh.Cryptography.Argon2;
 using Ivy.CommandCenter.Models;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Ivy.CommandCenter.Services;
 
-public class UserService(IKeyVaultService vault, IConfiguration configuration, IUserCacheInvalidator cacheInvalidator, IOptions<PasswordPolicyOptions> passwordPolicyOptions) : IUserService
+public class UserService(IKeyVaultService vault, IConfiguration configuration, IUserCacheInvalidator cacheInvalidator, IOptions<PasswordPolicyOptions> passwordPolicyOptions, ILogger<UserService>? logger = null) : IUserService
 {
     private readonly byte[]? _hashSecret = configuration["BasicAuth:HashSecret"] is { } secret
         ? Convert.FromBase64String(secret)
@@ -160,6 +161,10 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
         {
             vault.UpdateUser(user);
             cacheInvalidator.InvalidateUserCache(userId);
+        }
+        else
+        {
+            logger?.LogDebug("RemoveRole no-op: user '{UserId}' does not have role '{RoleName}'", userId, roleName);
         }
     }
 
