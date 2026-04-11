@@ -96,6 +96,32 @@ public class UserService(KeyVaultService vault)
         return false;
     }
 
+    public void DeactivateUser(string userId)
+    {
+        var user = vault.GetUser(userId)
+            ?? throw new ArgumentException($"User '{userId}' not found.");
+
+        user.IsActive = false;
+        vault.UpdateUser(user);
+
+        // Revoke all scoped keys created by this user
+        var scopedKeys = vault.GetScopedKeys()
+            .Where(k => k.CreatedByUserId == userId && !k.IsRevoked);
+        foreach (var key in scopedKeys)
+        {
+            vault.RevokeScopedKey(key.Id);
+        }
+    }
+
+    public void ReactivateUser(string userId)
+    {
+        var user = vault.GetUser(userId)
+            ?? throw new ArgumentException($"User '{userId}' not found.");
+
+        user.IsActive = true;
+        vault.UpdateUser(user);
+    }
+
     public void DeleteUser(string userId)
     {
         var user = vault.GetUser(userId)
