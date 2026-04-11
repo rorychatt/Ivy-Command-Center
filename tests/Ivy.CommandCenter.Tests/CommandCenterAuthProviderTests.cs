@@ -3,6 +3,7 @@ using IvyCommandCenter.Auth;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ivy.CommandCenter.Tests;
 
@@ -31,7 +32,7 @@ public class CommandCenterAuthProviderTests : IDisposable
 
         var encryption = new EncryptionService(RandomNumberGenerator.GetBytes(32));
         var vaultPath = Path.Combine(_tempDir, "vault.json");
-        var store = new JsonFileVaultStore(encryption, _tempDir, vaultPath);
+        var store = new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, vaultPath);
         _vault = new KeyVaultService(store, encryption);
         _userService = new UserService(_vault, config);
         _authProvider = new CommandCenterAuthProvider(config, _userService);

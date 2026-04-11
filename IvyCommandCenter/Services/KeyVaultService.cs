@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging.Abstractions;
 using IvyCommandCenter.Models;
 
 namespace IvyCommandCenter.Services;
@@ -19,7 +20,7 @@ public class KeyVaultService : IKeyVaultService
     }
 
     internal KeyVaultService(IEncryptionService encryption, string vaultDir, string vaultPath)
-        : this(new JsonFileVaultStore(encryption, vaultDir, vaultPath), encryption)
+        : this(new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, vaultDir, vaultPath), encryption)
     {
     }
 
