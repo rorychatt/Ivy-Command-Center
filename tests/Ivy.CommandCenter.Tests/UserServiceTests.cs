@@ -711,6 +711,60 @@ public class UserServiceTests : IDisposable
         Assert.Null(stored.PasswordChangedAt);
     }
 
+    [Fact]
+    public void GetPolicySummary_DefaultPolicy_ReturnsExpectedText()
+    {
+        var policy = new PasswordPolicyOptions();
+
+        var summary = policy.GetPolicySummary();
+
+        Assert.Equal("Password requires: at least 8 characters, cannot be \"admin\".", summary);
+    }
+
+    [Fact]
+    public void GetPolicySummary_AllFlagsEnabled_ListsAllRequirements()
+    {
+        var policy = new PasswordPolicyOptions
+        {
+            MinLength = 12,
+            RequireUppercase = true,
+            RequireLowercase = true,
+            RequireDigit = true,
+            RequireSpecialChar = true,
+            DisallowedPasswords = ["admin", "password"]
+        };
+
+        var summary = policy.GetPolicySummary();
+
+        Assert.Contains("at least 12 characters", summary);
+        Assert.Contains("an uppercase letter", summary);
+        Assert.Contains("a lowercase letter", summary);
+        Assert.Contains("a digit", summary);
+        Assert.Contains("a special character", summary);
+        Assert.Contains("cannot be \"admin\", \"password\"", summary);
+    }
+
+    [Fact]
+    public void GetPolicySummary_CustomMinLength_ReflectsNumber()
+    {
+        var policy = new PasswordPolicyOptions { MinLength = 16 };
+
+        var summary = policy.GetPolicySummary();
+
+        Assert.Contains("at least 16 characters", summary);
+    }
+
+    [Fact]
+    public void GetPolicySummary_EmptyDisallowedPasswords_OmitsClause()
+    {
+        var policy = new PasswordPolicyOptions { DisallowedPasswords = [] };
+
+        var summary = policy.GetPolicySummary();
+
+        Assert.DoesNotContain("cannot be", summary);
+        Assert.Equal("Password requires: at least 8 characters.", summary);
+    }
+
     private class TrackingCacheInvalidator : IUserCacheInvalidator
     {
         public List<string?> InvalidatedUserIds { get; } = [];
