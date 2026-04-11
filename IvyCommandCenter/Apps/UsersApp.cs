@@ -264,13 +264,11 @@ public class EditUserDialog(
 
                 if (user.IsActive && !isActive.Value)
                 {
-                    vault.UpdateUser(user);
-                    userService.DeactivateUser(user.Id);
+                    userService.DeactivateUser(user.Id, user);
                 }
                 else if (!user.IsActive && isActive.Value)
                 {
-                    vault.UpdateUser(user);
-                    userService.ReactivateUser(user.Id);
+                    userService.ReactivateUser(user.Id, user);
                 }
                 else
                 {
