@@ -343,30 +343,27 @@ public class KeyVaultService : IKeyVaultService
 
     private void SeedDefaults()
     {
-        lock (_lock)
+        try
         {
-            if (_data.Roles.Count == 0)
+            AddRole(new Role
             {
-                _data.Roles.Add(new Role
-                {
-                    Name = "Admin",
-                    Description = "Full access to all resources",
-                    Permissions = [new RolePermission { ResourceId = "*", Actions = AllowedActions.All }],
-                    IsBuiltIn = true
-                });
-            }
-
-            if (_data.Users.Count == 0)
-            {
-                _data.Users.Add(new User
-                {
-                    Username = "admin",
-                    DisplayName = "Administrator",
-                    RoleNames = ["Admin"]
-                });
-            }
-
-            Save();
+                Name = "Admin",
+                Description = "Full access to all resources",
+                Permissions = [new RolePermission { ResourceId = "*", Actions = AllowedActions.All }],
+                IsBuiltIn = true
+            });
         }
+        catch (InvalidOperationException) { }
+
+        try
+        {
+            AddUser(new User
+            {
+                Username = "admin",
+                DisplayName = "Administrator",
+                RoleNames = ["Admin"]
+            });
+        }
+        catch (InvalidOperationException) { }
     }
 }
