@@ -53,6 +53,13 @@ dotnet user-secrets set "BasicAuth:HashSecret" "$(openssl rand -base64 32)"
 dotnet user-secrets set "BasicAuth:JwtSecret" "$(openssl rand -base64 32)"
 ```
 
+### Rotating Secrets
+
+| Secret | Impact of rotation | Recovery |
+|---|---|---|
+| `BasicAuth:JwtSecret` | All active sessions invalidated — users must re-login. Access tokens expire within 15 min, refresh tokens within 24 hr. | Update the secret and restart the server. No data loss. |
+| `BasicAuth:HashSecret` | **Destructive** — all stored password hashes become invalid. No user can log in. | Update the secret, restart, then reset every user's password. Treat as immutable after initial setup; only rotate if compromised. |
+
 ### Default Admin
 
 On first run, a default admin user is seeded. Change the default password after initial setup.

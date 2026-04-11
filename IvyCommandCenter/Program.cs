@@ -15,7 +15,8 @@ server.Services.AddSingleton<EncryptionService>();
 server.Services.AddSingleton<IEncryptionService>(sp => sp.GetRequiredService<EncryptionService>());
 server.Services.AddSingleton<IVaultStore, JsonFileVaultStore>();
 server.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
-server.Services.AddSingleton<IUserService, UserService>();
+server.Services.AddSingleton<UserService>();
+server.Services.AddSingleton<IUserService>(sp => sp.GetRequiredService<UserService>());
 server.Services.AddSingleton<ScopedKeyService>();
 server.Services.AddSingleton<IUserCacheInvalidator>(sp => sp.GetRequiredService<ScopedKeyService>());
 server.Services.AddSingleton(new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate = false });
@@ -43,7 +44,7 @@ server.UseWebApplication(app =>
     // Seed default admin password if the admin user has no password hash
     var vault = app.Services.GetRequiredService<IKeyVaultService>();
     var userService = app.Services.GetRequiredService<IUserService>();
-    var admin = vault.GetUsers().FirstOrDefault(u => u.Username == "admin");
+    var admin = vault.GetUserByUsername("admin");
     if (admin is not null && string.IsNullOrEmpty(admin.PasswordHash))
     {
         userService.SetPassword(admin.Id, "admin", bypassPolicy: true);

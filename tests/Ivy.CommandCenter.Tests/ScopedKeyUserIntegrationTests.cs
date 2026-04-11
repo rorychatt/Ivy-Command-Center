@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Reflection;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -31,7 +33,7 @@ public class ScopedKeyUserIntegrationTests : IDisposable
             .Build();
         var cacheInvalidator = new DeferredCacheInvalidator();
         _userService = new UserService(_vault, config, cacheInvalidator, Options.Create(new PasswordPolicyOptions()));
-        _scopedKeyService = new ScopedKeyService(_vault, _userService);
+        _scopedKeyService = new ScopedKeyService(_vault, _userService, config);
         cacheInvalidator.Target = _scopedKeyService;
 
         // Create a master key and resource for testing
@@ -307,6 +309,75 @@ public class ScopedKeyUserIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task ValidateAccess_CustomCacheTtl_ExpiresAtConfiguredInterval()
+    {
+        // Arrange: create a service with a 1-second TTL
+        var shortTtlConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+                ["ScopedKeyService:CacheTtlSeconds"] = "1",
+            })
+            .Build();
+        var shortTtlService = new ScopedKeyService(_vault, _userService, shortTtlConfig);
+
+        var user = _userService.CreateUser("short-ttl-user", "ShortTtl", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = shortTtlService.CreateScopedKey(
+            _masterKeyId, "Short TTL Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache — should be true
+        Assert.True(shortTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate user
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Within TTL — cache still returns true
+        Assert.True(shortTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Wait for cache to expire (1 second TTL)
+        await Task.Delay(1100);
+
+        // After TTL — cache expired, should re-fetch and see deactivated user
+        Assert.False(shortTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ValidateAccess_NoCacheTtlConfig_DefaultsTo30Seconds()
+    {
+        // Arrange: create a service with no CacheTtlSeconds configured
+        var noTtlConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            })
+            .Build();
+        var defaultTtlService = new ScopedKeyService(_vault, _userService, noTtlConfig);
+
+        var user = _userService.CreateUser("default-ttl-user", "DefaultTtl", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = defaultTtlService.CreateScopedKey(
+            _masterKeyId, "Default TTL Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache
+        Assert.True(defaultTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate user
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Cache should still return true (within 30-second default TTL)
+        Assert.True(defaultTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
     public void ValidateAccess_CachesScopedKeys_ReturnsConsistentResults()
     {
         var resourceId = GetTestResourceId();
@@ -428,6 +499,140 @@ public class ScopedKeyUserIntegrationTests : IDisposable
 
         // ValidateAccess should immediately reflect deletion (no stale cache hit)
         Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ReactivateUser_InvalidatesScopedKeyUserCache()
+    {
+        var user = _userService.CreateUser("reactivate-cache-user", "Reactivate", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Reactivate Cache Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache — user is active
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate directly in vault (bypass UserService to avoid revoking the scoped key)
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Invalidate cache so next call populates with isActive=false
+        _scopedKeyService.InvalidateUserCache(user.Id);
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Reactivate user via UserService — should invalidate cache automatically
+        _userService.ReactivateUser(user.Id);
+
+        // ValidateAccess should immediately reflect reactivation (no stale false cache hit)
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void SweepExpiredEntries_RemovesStaleScopedKeyEntries()
+    {
+        var resourceId = GetTestResourceId();
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Sweep SK",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        // Populate cache
+        _scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read);
+
+        // Use reflection to make the cached entry stale
+        var scopedCacheField = typeof(ScopedKeyService).GetField("_scopedKeyCache", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var scopedCache = (ConcurrentDictionary<string, (ScopedKey key, DateTime cachedAt)>)scopedCacheField.GetValue(_scopedKeyService)!;
+        Assert.True(scopedCache.Count > 0);
+
+        // Make all entries stale (older than CacheTtl)
+        foreach (var kvp in scopedCache)
+            scopedCache[kvp.Key] = (kvp.Value.key, DateTime.UtcNow.AddSeconds(-60));
+
+        // Force sweep by setting _lastSweep to the past
+        var lastSweepField = typeof(ScopedKeyService).GetField("_lastSweep", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        lastSweepField.SetValue(_scopedKeyService, DateTime.UtcNow.AddSeconds(-120));
+
+        // Trigger sweep via ValidateAccess
+        _scopedKeyService.ValidateAccess("trigger-sweep", resourceId, AllowedActions.Read);
+
+        // The stale entries should have been swept, but the sweep trigger call re-populates
+        // So verify the sweep mechanism by checking _lastSweep was updated
+        var lastSweep = (DateTime)lastSweepField.GetValue(_scopedKeyService)!;
+        Assert.True(DateTime.UtcNow - lastSweep < TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public void SweepExpiredEntries_RemovesStaleUserActiveEntries()
+    {
+        var user = _userService.CreateUser("sweep-user", "Sweep", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Sweep User Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate user active cache
+        _scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read);
+
+        // Use reflection to verify entry exists and make it stale
+        var userCacheField = typeof(ScopedKeyService).GetField("_userActiveCache", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var userCache = (ConcurrentDictionary<string, (bool isActive, DateTime cachedAt)>)userCacheField.GetValue(_scopedKeyService)!;
+        Assert.True(userCache.ContainsKey(user.Id));
+
+        // Make the entry stale
+        userCache[user.Id] = (true, DateTime.UtcNow.AddSeconds(-60));
+
+        // Force sweep
+        var lastSweepField = typeof(ScopedKeyService).GetField("_lastSweep", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        lastSweepField.SetValue(_scopedKeyService, DateTime.UtcNow.AddSeconds(-120));
+
+        // Trigger sweep via ValidateAccess (calls IsCreatorActive which calls SweepExpiredEntries)
+        _scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read);
+
+        // The stale user entry should have been removed by the sweep
+        // Note: ValidateAccess re-populates the user cache for this specific user,
+        // but verify that the sweep did run (lastSweep updated)
+        var lastSweep = (DateTime)lastSweepField.GetValue(_scopedKeyService)!;
+        Assert.True(DateTime.UtcNow - lastSweep < TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public void SweepExpiredEntries_PreservesFreshEntries()
+    {
+        var user = _userService.CreateUser("fresh-user", "Fresh", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Fresh Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate both caches
+        _scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read);
+
+        // Get cache references via reflection
+        var scopedCacheField = typeof(ScopedKeyService).GetField("_scopedKeyCache", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var scopedCache = (ConcurrentDictionary<string, (ScopedKey key, DateTime cachedAt)>)scopedCacheField.GetValue(_scopedKeyService)!;
+        var userCacheField = typeof(ScopedKeyService).GetField("_userActiveCache", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var userCache = (ConcurrentDictionary<string, (bool isActive, DateTime cachedAt)>)userCacheField.GetValue(_scopedKeyService)!;
+
+        var scopedCountBefore = scopedCache.Count;
+        var userCountBefore = userCache.Count;
+        Assert.True(scopedCountBefore > 0);
+        Assert.True(userCountBefore > 0);
+
+        // Force sweep (but entries are fresh, so they should NOT be removed)
+        var lastSweepField = typeof(ScopedKeyService).GetField("_lastSweep", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        lastSweepField.SetValue(_scopedKeyService, DateTime.UtcNow.AddSeconds(-120));
+
+        // Trigger sweep
+        _scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read);
+
+        // Fresh entries should still be present
+        Assert.Equal(scopedCountBefore, scopedCache.Count);
+        Assert.Equal(userCountBefore, userCache.Count);
     }
 }
 

@@ -122,11 +122,25 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         var jsonAfter = File.ReadAllText(_vaultPath);
         Assert.NotEqual(jsonBefore, jsonAfter);
 
-        // Verify old key cannot decrypt post-rotation data — construction triggers Load()
-        // which attempts decryption, so the exception is thrown during KeyVaultService creation
+        // Verify old key triggers DecryptionFailed flag
         var oldEncryption = new EncryptionService(_originalKeyBytes);
-        Assert.ThrowsAny<CryptographicException>(() =>
-            new KeyVaultService(new JsonFileVaultStore(oldEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath), oldEncryption));
+        var oldStore = new JsonFileVaultStore(oldEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath);
+        var svc3 = new KeyVaultService(oldStore, oldEncryption);
+
+        var failedMk1 = svc3.GetMasterKey(mk1.Id)!;
+        var failedMk2 = svc3.GetMasterKey(mk2.Id)!;
+        var failedSk1 = svc3.GetScopedKey(sk1.Id)!;
+        var failedSk2 = svc3.GetScopedKey(sk2.Id)!;
+
+        Assert.True(failedMk1.DecryptionFailed);
+        Assert.True(failedMk2.DecryptionFailed);
+        Assert.True(failedSk1.DecryptionFailed);
+        Assert.True(failedSk2.DecryptionFailed);
+
+        Assert.Equal("", failedMk1.Value);
+        Assert.Equal("", failedMk2.Value);
+        Assert.Equal("", failedSk1.Token);
+        Assert.Equal("", failedSk2.Token);
 
         // _encryption was mutated in-place by RotateKey() — it now holds the new key,
         // so this new service + store will decrypt with the rotated key.
