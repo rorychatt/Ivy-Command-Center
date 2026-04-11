@@ -295,7 +295,7 @@ public class KeyVaultService : IKeyVaultService
 
     public Role? GetRoleByName(string name)
     {
-        lock (_lock) { return _data.Roles.FirstOrDefault(r => r.Name == name); }
+        lock (_lock) { return _data.Roles.FirstOrDefault(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase)); }
     }
 
     public void AddRole(Role role)
