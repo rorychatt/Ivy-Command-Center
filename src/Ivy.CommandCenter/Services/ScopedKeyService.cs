@@ -1,11 +1,13 @@
 using System.Collections.Concurrent;
 using Ivy.CommandCenter.Models;
+using Microsoft.Extensions.Configuration;
 
 namespace Ivy.CommandCenter.Services;
 
-public class ScopedKeyService(IKeyVaultService vault, IUserService userService) : IUserCacheInvalidator
+public class ScopedKeyService(IKeyVaultService vault, IUserService userService, IConfiguration configuration) : IUserCacheInvalidator
 {
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
+    private readonly TimeSpan _userCacheTtl = TimeSpan.FromSeconds(
+        int.TryParse(configuration["ScopedKeyService:CacheTtlSeconds"], out var ttl) ? ttl : 30);
     private static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(60);
     private readonly ConcurrentDictionary<string, (bool isActive, DateTime cachedAt)> _userActiveCache = new();
     private readonly ConcurrentDictionary<string, (ScopedKey key, DateTime cachedAt)> _scopedKeyCache = new();
@@ -109,13 +111,13 @@ public class ScopedKeyService(IKeyVaultService vault, IUserService userService) 
 
         foreach (var kvp in _scopedKeyCache)
         {
-            if (now - kvp.Value.cachedAt >= CacheTtl)
+            if (now - kvp.Value.cachedAt >= _userCacheTtl)
                 _scopedKeyCache.TryRemove(kvp.Key, out _);
         }
 
         foreach (var kvp in _userActiveCache)
         {
-            if (now - kvp.Value.cachedAt >= CacheTtl)
+            if (now - kvp.Value.cachedAt >= _userCacheTtl)
                 _userActiveCache.TryRemove(kvp.Key, out _);
         }
     }
@@ -125,17 +127,16 @@ public class ScopedKeyService(IKeyVaultService vault, IUserService userService) 
         SweepExpiredEntries();
 
         if (_scopedKeyCache.TryGetValue(token, out var cached)
-            && DateTime.UtcNow - cached.cachedAt < CacheTtl)
+            && DateTime.UtcNow - cached.cachedAt < _userCacheTtl)
         {
             return cached.key;
         }
 
-        var scopedKeys = vault.GetScopedKeys();
-        var now = DateTime.UtcNow;
-        foreach (var k in scopedKeys)
-            _scopedKeyCache[k.Token] = (k, now);
+        var key = vault.GetScopedKeyByToken(token);
+        if (key is not null)
+            _scopedKeyCache[token] = (key, DateTime.UtcNow);
 
-        return scopedKeys.FirstOrDefault(k => k.Token == token);
+        return key;
     }
 
     private bool IsCreatorActive(string userId)
@@ -143,7 +144,7 @@ public class ScopedKeyService(IKeyVaultService vault, IUserService userService) 
         SweepExpiredEntries();
 
         if (_userActiveCache.TryGetValue(userId, out var cached)
-            && DateTime.UtcNow - cached.cachedAt < CacheTtl)
+            && DateTime.UtcNow - cached.cachedAt < _userCacheTtl)
         {
             return cached.isActive;
         }

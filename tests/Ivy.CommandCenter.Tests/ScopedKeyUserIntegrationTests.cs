@@ -32,7 +32,7 @@ public class ScopedKeyUserIntegrationTests : IDisposable
             .Build();
         var cacheInvalidator = new DeferredCacheInvalidator();
         _userService = new UserService(_vault, config, cacheInvalidator);
-        _scopedKeyService = new ScopedKeyService(_vault, _userService);
+        _scopedKeyService = new ScopedKeyService(_vault, _userService, config);
         cacheInvalidator.Target = _scopedKeyService;
 
         // Create a master key and resource for testing
@@ -308,6 +308,75 @@ public class ScopedKeyUserIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task ValidateAccess_CustomCacheTtl_ExpiresAtConfiguredInterval()
+    {
+        // Arrange: create a service with a 1-second TTL
+        var shortTtlConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+                ["ScopedKeyService:CacheTtlSeconds"] = "1",
+            })
+            .Build();
+        var shortTtlService = new ScopedKeyService(_vault, _userService, shortTtlConfig);
+
+        var user = _userService.CreateUser("short-ttl-user", "ShortTtl", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = shortTtlService.CreateScopedKey(
+            _masterKeyId, "Short TTL Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache — should be true
+        Assert.True(shortTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate user
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Within TTL — cache still returns true
+        Assert.True(shortTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Wait for cache to expire (1 second TTL)
+        await Task.Delay(1100);
+
+        // After TTL — cache expired, should re-fetch and see deactivated user
+        Assert.False(shortTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ValidateAccess_NoCacheTtlConfig_DefaultsTo30Seconds()
+    {
+        // Arrange: create a service with no CacheTtlSeconds configured
+        var noTtlConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            })
+            .Build();
+        var defaultTtlService = new ScopedKeyService(_vault, _userService, noTtlConfig);
+
+        var user = _userService.CreateUser("default-ttl-user", "DefaultTtl", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = defaultTtlService.CreateScopedKey(
+            _masterKeyId, "Default TTL Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache
+        Assert.True(defaultTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate user
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Cache should still return true (within 30-second default TTL)
+        Assert.True(defaultTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
     public void ValidateAccess_CachesScopedKeys_ReturnsConsistentResults()
     {
         var resourceId = GetTestResourceId();
@@ -430,6 +499,36 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         // ValidateAccess should immediately reflect deletion (no stale cache hit)
         Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
     }
+
+    [Fact]
+    public void ReactivateUser_InvalidatesScopedKeyUserCache()
+    {
+        var user = _userService.CreateUser("reactivate-cache-user", "Reactivate", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Reactivate Cache Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache — user is active
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate directly in vault (bypass UserService to avoid revoking the scoped key)
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Invalidate cache so next call populates with isActive=false
+        _scopedKeyService.InvalidateUserCache(user.Id);
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Reactivate user via UserService — should invalidate cache automatically
+        _userService.ReactivateUser(user.Id);
+
+        // ValidateAccess should immediately reflect reactivation (no stale false cache hit)
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
     [Fact]
     public void SweepExpiredEntries_RemovesStaleScopedKeyEntries()
     {
@@ -533,6 +632,74 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         // Fresh entries should still be present
         Assert.Equal(scopedCountBefore, scopedCache.Count);
         Assert.Equal(userCountBefore, userCache.Count);
+    }
+    [Fact]
+    public void GetScopedKeyByToken_ReturnsMatchingKey()
+    {
+        var resourceId = GetTestResourceId();
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Token Lookup",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        var found = _vault.GetScopedKeyByToken(key.Token);
+
+        Assert.NotNull(found);
+        Assert.Equal(key.Id, found.Id);
+        Assert.Equal(key.Token, found.Token);
+    }
+
+    [Fact]
+    public void GetScopedKeyByToken_ReturnsNullForUnknownToken()
+    {
+        var found = _vault.GetScopedKeyByToken("nonexistent-token-xyz");
+
+        Assert.Null(found);
+    }
+
+    [Fact]
+    public void GetScopedKeyByToken_ReturnsDefensiveCopy()
+    {
+        var resourceId = GetTestResourceId();
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Defensive Copy",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        var first = _vault.GetScopedKeyByToken(key.Token)!;
+        first.Label = "Mutated";
+
+        var second = _vault.GetScopedKeyByToken(key.Token)!;
+        Assert.Equal("Defensive Copy", second.Label);
+    }
+
+    [Fact]
+    public void ValidateAccess_CacheMiss_OnlyCachesRequestedToken()
+    {
+        var resourceId = GetTestResourceId();
+
+        // Create two scoped keys
+        var key1 = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Key1",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+        var key2 = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Key2",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        // Clear cache to force a miss
+        _scopedKeyService.InvalidateScopedKeyCache();
+
+        // Validate only key1
+        _scopedKeyService.ValidateAccess(key1.Token, resourceId, AllowedActions.Read);
+
+        // Inspect cache via reflection — only key1's token should be cached
+        var scopedCacheField = typeof(ScopedKeyService).GetField("_scopedKeyCache", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var scopedCache = (ConcurrentDictionary<string, (ScopedKey key, DateTime cachedAt)>)scopedCacheField.GetValue(_scopedKeyService)!;
+
+        Assert.True(scopedCache.ContainsKey(key1.Token));
+        Assert.False(scopedCache.ContainsKey(key2.Token));
     }
 }
 

@@ -21,6 +21,7 @@ public interface IKeyVaultService
     // ScopedKey CRUD
     IReadOnlyList<ScopedKey> GetScopedKeys(string? masterKeyId = null);
     ScopedKey? GetScopedKey(string id);
+    ScopedKey? GetScopedKeyByToken(string token);
     void AddScopedKey(ScopedKey scopedKey);
     void UpdateScopedKey(ScopedKey scopedKey);
     void RevokeScopedKey(string id);
@@ -29,6 +30,10 @@ public interface IKeyVaultService
     // Credential detection
     bool IsUsingDefaultCredentials();
 
+    // Setup wizard
+    bool NeedsSetup();
+    void CompleteSetup();
+
     // Encryption
     void RotateEncryptionKey();
     Task RotateEncryptionKeyAsync(IProgress<string>? progress = null);
@@ -36,6 +41,7 @@ public interface IKeyVaultService
     // User CRUD
     IReadOnlyList<User> GetUsers();
     User? GetUser(string id);
+    User? GetUserByUsername(string username);
     void AddUser(User user);
     void UpdateUser(User user);
     void DeleteUser(string id);
