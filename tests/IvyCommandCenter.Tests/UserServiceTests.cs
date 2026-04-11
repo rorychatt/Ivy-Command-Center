@@ -1,0 +1,171 @@
+using System.Security.Cryptography;
+using IvyCommandCenter.Models;
+using IvyCommandCenter.Services;
+
+namespace IvyCommandCenter.Tests;
+
+public class UserServiceTests : IDisposable
+{
+    private readonly string _tempDir;
+    private readonly KeyVaultService _vault;
+    private readonly UserService _userService;
+
+    public UserServiceTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"icc-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempDir);
+        var encryption = new EncryptionService(RandomNumberGenerator.GetBytes(32));
+        var vaultPath = Path.Combine(_tempDir, "vault.json");
+        _vault = new KeyVaultService(encryption, _tempDir, vaultPath);
+        _userService = new UserService(_vault);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_tempDir))
+            Directory.Delete(_tempDir, true);
+    }
+
+    [Fact]
+    public void CreateUser_ValidInput_AddsUser()
+    {
+        // Admin role is seeded by default
+        var user = _userService.CreateUser("testuser", "Test User", "test@example.com", ["Admin"]);
+
+        Assert.Equal("testuser", user.Username);
+        Assert.Equal("Test User", user.DisplayName);
+        Assert.Equal("test@example.com", user.Email);
+        Assert.Contains("Admin", user.RoleNames);
+        Assert.True(user.IsActive);
+        // Seeded admin + new user = 2
+        Assert.Equal(2, _vault.GetUsers().Count);
+    }
+
+    [Fact]
+    public void CreateUser_DuplicateUsername_Throws()
+    {
+        // "admin" is seeded by default
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.CreateUser("admin", "Another Admin", null, ["Admin"]));
+
+        Assert.Contains("already taken", ex.Message);
+    }
+
+    [Fact]
+    public void CreateUser_InvalidRole_Throws()
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.CreateUser("testuser", null, null, ["NonExistentRole"]));
+
+        Assert.Contains("does not exist", ex.Message);
+    }
+
+    [Fact]
+    public void AssignRole_ValidRole_AddsToUser()
+    {
+        // Create a second role
+        _vault.AddRole(new Role { Name = "Reader", Description = "Read-only access" });
+
+        var seededAdmin = _vault.GetUsers().First(u => u.Username == "admin");
+        _userService.AssignRole(seededAdmin.Id, "Reader");
+
+        var updated = _vault.GetUser(seededAdmin.Id)!;
+        Assert.Contains("Admin", updated.RoleNames);
+        Assert.Contains("Reader", updated.RoleNames);
+    }
+
+    [Fact]
+    public void RemoveRole_ExistingRole_RemovesFromUser()
+    {
+        _vault.AddRole(new Role { Name = "Reader" });
+        var user = _userService.CreateUser("testuser", null, null, ["Admin", "Reader"]);
+
+        _userService.RemoveRole(user.Id, "Reader");
+
+        var updated = _vault.GetUser(user.Id)!;
+        Assert.DoesNotContain("Reader", updated.RoleNames);
+        Assert.Contains("Admin", updated.RoleNames);
+    }
+
+    [Fact]
+    public void GetEffectivePermissions_MultipleRoles_UnionsActions()
+    {
+        _vault.AddRole(new Role
+        {
+            Name = "Writer",
+            Permissions = [new RolePermission { ResourceId = "res1", Actions = AllowedActions.Write }]
+        });
+        _vault.AddRole(new Role
+        {
+            Name = "Reader",
+            Permissions = [new RolePermission { ResourceId = "res1", Actions = AllowedActions.Read }]
+        });
+
+        var user = _userService.CreateUser("testuser", null, null, ["Writer", "Reader"]);
+        var perms = _userService.GetEffectivePermissions(user.Id);
+
+        Assert.True(perms.ContainsKey("res1"));
+        Assert.Equal(AllowedActions.Read | AllowedActions.Write, perms["res1"]);
+    }
+
+    [Fact]
+    public void CheckAccess_ActiveUserWithPermission_ReturnsTrue()
+    {
+        // Seeded admin has Admin role with wildcard "*" => AllowedActions.All
+        var admin = _vault.GetUsers().First(u => u.Username == "admin");
+
+        Assert.True(_userService.CheckAccess(admin.Id, "any-resource", AllowedActions.Read));
+        Assert.True(_userService.CheckAccess(admin.Id, "any-resource", AllowedActions.Write));
+    }
+
+    [Fact]
+    public void CheckAccess_InactiveUser_ReturnsFalse()
+    {
+        var user = _userService.CreateUser("inactive", null, null, ["Admin"]);
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        Assert.False(_userService.CheckAccess(user.Id, "any-resource", AllowedActions.Read));
+    }
+
+    [Fact]
+    public void CheckAccess_NoMatchingPermission_ReturnsFalse()
+    {
+        _vault.AddRole(new Role
+        {
+            Name = "ReadOnly",
+            Permissions = [new RolePermission { ResourceId = "res1", Actions = AllowedActions.Read }]
+        });
+
+        var user = _userService.CreateUser("limited", null, null, ["ReadOnly"]);
+
+        Assert.False(_userService.CheckAccess(user.Id, "res1", AllowedActions.Delete));
+        Assert.False(_userService.CheckAccess(user.Id, "res2", AllowedActions.Read));
+    }
+
+    [Fact]
+    public void DeleteRole_CascadeRemovesFromUsers()
+    {
+        _vault.AddRole(new Role { Name = "TempRole" });
+        var user = _userService.CreateUser("testuser", null, null, ["Admin", "TempRole"]);
+
+        var tempRole = _vault.GetRoleByName("TempRole")!;
+        _vault.DeleteRole(tempRole.Id);
+
+        var updated = _vault.GetUser(user.Id)!;
+        Assert.DoesNotContain("TempRole", updated.RoleNames);
+        Assert.Contains("Admin", updated.RoleNames);
+    }
+
+    [Fact]
+    public void DeleteUser_LastAdmin_Throws()
+    {
+        // Only seeded admin exists with Admin role
+        var admin = _vault.GetUsers().First(u => u.Username == "admin");
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            _userService.DeleteUser(admin.Id));
+
+        Assert.Contains("last user with Admin role", ex.Message);
+    }
+}

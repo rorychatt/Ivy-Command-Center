@@ -13,6 +13,8 @@ public class DashboardApp : ViewBase
         var masterKeys = vault.GetMasterKeys();
         var scopedKeys = vault.GetScopedKeys();
         var resources = vault.GetResources();
+        var users = vault.GetUsers();
+        var roles = vault.GetRoles();
         var activeScoped = scopedKeys.Where(k => k.IsActive).ToList();
         var recentKeys = scopedKeys.OrderByDescending(k => k.CreatedAt).Take(5).ToList();
 
@@ -41,6 +43,18 @@ public class DashboardApp : ViewBase
                     Layout.Vertical(
                         Text.H1(scopedKeys.Count(k => k.IsRevoked).ToString()),
                         Text.Muted("Revoked")
+                    )
+                ).Width(Size.Grow()),
+                new Card(
+                    Layout.Vertical(
+                        Text.H1(users.Count.ToString()),
+                        Text.Muted("Users")
+                    )
+                ).Width(Size.Grow()),
+                new Card(
+                    Layout.Vertical(
+                        Text.H1(roles.Count.ToString()),
+                        Text.Muted("Roles")
                     )
                 ).Width(Size.Grow())
             ).Gap(4),
