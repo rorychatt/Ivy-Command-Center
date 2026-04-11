@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
 
@@ -6,27 +5,11 @@ namespace Ivy.CommandCenter.Tests;
 
 public class KeyVaultServiceIndexTests
 {
-    private static readonly EncryptionService DummyEncryption = new(RandomNumberGenerator.GetBytes(32));
-
-    private class MockVaultStore : IVaultStore
-    {
-        public VaultData Data { get; set; } = new();
-
-        public VaultData Load() => Data;
-
-        public void Save(VaultData data)
-        {
-            Data = data;
-        }
-
-        public void RotateEncryptionKey() { }
-    }
-
     [Fact]
     public void GetMasterKey_AfterAdd_ReturnsById()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var key = new MasterKey { Name = "TestKey", Provider = "AWS", Value = "secret" };
         svc.AddMasterKey(key);
@@ -41,7 +24,7 @@ public class KeyVaultServiceIndexTests
     public void DeleteMasterKey_ThenGet_ReturnsNull()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var key = new MasterKey { Name = "TestKey", Provider = "AWS", Value = "secret" };
         svc.AddMasterKey(key);
@@ -54,7 +37,7 @@ public class KeyVaultServiceIndexTests
     public void UpdateMasterKey_IndexRemainsConsistent()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var key = new MasterKey { Name = "TestKey", Provider = "AWS", Value = "secret" };
         svc.AddMasterKey(key);
@@ -71,7 +54,7 @@ public class KeyVaultServiceIndexTests
     public void GetResource_AfterAdd_ReturnsById()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var resource = new Resource { MasterKeyId = "mk1", Name = "TestRes", Path = "/test" };
         svc.AddResource(resource);
@@ -86,7 +69,7 @@ public class KeyVaultServiceIndexTests
     public void DeleteResource_ThenGet_ReturnsNull()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var resource = new Resource { MasterKeyId = "mk1", Name = "TestRes", Path = "/test" };
         svc.AddResource(resource);
@@ -99,7 +82,7 @@ public class KeyVaultServiceIndexTests
     public void UpdateResource_IndexRemainsConsistent()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var resource = new Resource { MasterKeyId = "mk1", Name = "TestRes", Path = "/test" };
         svc.AddResource(resource);
@@ -116,7 +99,7 @@ public class KeyVaultServiceIndexTests
     public void DeleteMasterKey_CascadeDelete_ResourceIndexRebuilt()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var masterKey = new MasterKey { Name = "TestKey", Provider = "AWS", Value = "secret" };
         svc.AddMasterKey(masterKey);

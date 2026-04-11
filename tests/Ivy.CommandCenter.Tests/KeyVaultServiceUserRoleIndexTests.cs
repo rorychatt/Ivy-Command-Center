@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
 
@@ -6,27 +5,11 @@ namespace Ivy.CommandCenter.Tests;
 
 public class KeyVaultServiceUserRoleIndexTests
 {
-    private static readonly EncryptionService DummyEncryption = new(RandomNumberGenerator.GetBytes(32));
-
-    private class MockVaultStore : IVaultStore
-    {
-        public VaultData Data { get; set; } = new();
-
-        public VaultData Load() => Data;
-
-        public void Save(VaultData data)
-        {
-            Data = data;
-        }
-
-        public void RotateEncryptionKey() { }
-    }
-
     [Fact]
     public void AddUser_GetUser_ReturnsCorrectUser()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var user = new User { Username = "alice", DisplayName = "Alice" };
         svc.AddUser(user);
@@ -41,7 +24,7 @@ public class KeyVaultServiceUserRoleIndexTests
     public void DeleteUser_GetUser_ReturnsNull()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var user = new User { Username = "alice", DisplayName = "Alice" };
         svc.AddUser(user);
@@ -54,7 +37,7 @@ public class KeyVaultServiceUserRoleIndexTests
     public void UpdateUser_IndexRemains_Consistent()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var user1 = new User { Username = "alice", DisplayName = "Alice" };
         var user2 = new User { Username = "bob", DisplayName = "Bob" };
@@ -77,7 +60,7 @@ public class KeyVaultServiceUserRoleIndexTests
     public void AddRole_GetRole_ReturnsCorrectRole()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var role = new Role { Name = "Editor", Description = "Can edit" };
         svc.AddRole(role);
@@ -92,7 +75,7 @@ public class KeyVaultServiceUserRoleIndexTests
     public void DeleteRole_GetRole_ReturnsNull()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var role = new Role { Name = "Editor", Description = "Can edit" };
         svc.AddRole(role);
@@ -105,7 +88,7 @@ public class KeyVaultServiceUserRoleIndexTests
     public void UpdateRole_IndexRemains_Consistent()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var role1 = new Role { Name = "Reader", Description = "Read-only" };
         var role2 = new Role { Name = "Editor", Description = "Can edit" };
@@ -128,7 +111,7 @@ public class KeyVaultServiceUserRoleIndexTests
     public void DeleteRole_CascadesUserRoleRemoval_IndexConsistent()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var role = new Role { Name = "Editor", Description = "Can edit" };
         svc.AddRole(role);

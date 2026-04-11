@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
 
@@ -6,26 +5,8 @@ namespace Ivy.CommandCenter.Tests;
 
 public class KeyVaultServiceWithMockStoreTests
 {
-    private static readonly EncryptionService DummyEncryption = new(RandomNumberGenerator.GetBytes(32));
-
-    private class MockVaultStore : IVaultStore
-    {
-        public VaultData Data { get; set; } = new();
-        public int SaveCount { get; private set; }
-
-        public VaultData Load() => Data;
-
-        public void Save(VaultData data)
-        {
-            Data = data;
-            SaveCount++;
-        }
-
-        public void RotateEncryptionKey() { }
-    }
-
     private static KeyVaultService CreateService(MockVaultStore store) =>
-        new(store, new EncryptionService(RandomNumberGenerator.GetBytes(32)));
+        new(store, KeyVaultTestHelpers.DummyEncryption);
 
     [Fact]
     public void AddMasterKey_CallsSave()
@@ -107,7 +88,7 @@ public class KeyVaultServiceWithMockStoreTests
     public void GetUsers_Returns_Snapshot_Not_Live_Reference()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
         svc.AddUser(new User { Id = "u1", Username = "alice" });
         var snapshot = svc.GetUsers();
         var countBefore = snapshot.Count;
@@ -165,7 +146,7 @@ public class KeyVaultServiceWithMockStoreTests
     public void GetUser_Returns_Defensive_Copy()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
         svc.AddUser(new User { Id = "u1", Username = "alice", DisplayName = "Alice" });
 
         var copy = svc.GetUser("u1")!;

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
 
@@ -6,27 +5,11 @@ namespace Ivy.CommandCenter.Tests;
 
 public class KeyVaultServiceDuplicateIdTests
 {
-    private static readonly EncryptionService DummyEncryption = new(RandomNumberGenerator.GetBytes(32));
-
-    private class MockVaultStore : IVaultStore
-    {
-        public VaultData Data { get; set; } = new();
-
-        public VaultData Load() => Data;
-
-        public void Save(VaultData data)
-        {
-            Data = data;
-        }
-
-        public void RotateEncryptionKey() { }
-    }
-
     [Fact]
     public void AddMasterKey_DuplicateId_Throws()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var key = new MasterKey { Name = "Key1", Provider = "AWS", Value = "val" };
         svc.AddMasterKey(key);
@@ -39,7 +22,7 @@ public class KeyVaultServiceDuplicateIdTests
     public void AddResource_DuplicateId_Throws()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var resource = new Resource { MasterKeyId = "mk1", Name = "Res1", Path = "/test" };
         svc.AddResource(resource);
@@ -52,7 +35,7 @@ public class KeyVaultServiceDuplicateIdTests
     public void AddScopedKey_DuplicateId_Throws()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var scopedKey = new ScopedKey { MasterKeyId = "mk1", Label = "SK1" };
         svc.AddScopedKey(scopedKey);
@@ -65,7 +48,7 @@ public class KeyVaultServiceDuplicateIdTests
     public void AddUser_DuplicateId_Throws()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var user = new User { Username = "alice", DisplayName = "Alice" };
         svc.AddUser(user);
@@ -78,7 +61,7 @@ public class KeyVaultServiceDuplicateIdTests
     public void AddUser_DuplicateUsername_Throws()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         svc.AddUser(new User { Username = "alice", DisplayName = "Alice" });
 
@@ -90,7 +73,7 @@ public class KeyVaultServiceDuplicateIdTests
     public void AddRole_DuplicateId_Throws()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         var role = new Role { Name = "Reader", Description = "Read-only" };
         svc.AddRole(role);
@@ -103,7 +86,7 @@ public class KeyVaultServiceDuplicateIdTests
     public void AddRole_DuplicateName_Throws()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         svc.AddRole(new Role { Name = "Reader", Description = "Read-only" });
 
@@ -115,7 +98,7 @@ public class KeyVaultServiceDuplicateIdTests
     public void GetRoleByName_CaseInsensitive_FindsRole()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
         svc.AddRole(new Role { Name = "Reader", Description = "Read-only" });
 
         Assert.NotNull(svc.GetRoleByName("reader"));
@@ -127,7 +110,7 @@ public class KeyVaultServiceDuplicateIdTests
     public void GetUserByUsername_CaseInsensitive_FindsUser()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
         svc.AddUser(new User { Id = "u1", Username = "TestUser" });
 
         Assert.NotNull(svc.GetUserByUsername("testuser"));
@@ -139,7 +122,7 @@ public class KeyVaultServiceDuplicateIdTests
     public void GetMasterKeyByName_CaseInsensitive_FindsMasterKey()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
         svc.AddMasterKey(new MasterKey { Name = "MyKey", Provider = "AWS", Value = "val1" });
 
         Assert.NotNull(svc.GetMasterKeyByName("mykey"));
@@ -151,7 +134,7 @@ public class KeyVaultServiceDuplicateIdTests
     public void GetMasterKeyByName_ReturnsNull_WhenNotFound()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         Assert.Null(svc.GetMasterKeyByName("NonExistent"));
     }
@@ -160,7 +143,7 @@ public class KeyVaultServiceDuplicateIdTests
     public void AddMasterKey_UniqueId_Succeeds()
     {
         var store = new MockVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         svc.AddMasterKey(new MasterKey { Name = "Key1", Provider = "AWS", Value = "val1" });
         svc.AddMasterKey(new MasterKey { Name = "Key2", Provider = "Azure", Value = "val2" });

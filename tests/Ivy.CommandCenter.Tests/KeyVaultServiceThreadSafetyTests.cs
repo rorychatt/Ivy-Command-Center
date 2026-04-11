@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
 using Xunit;
@@ -7,8 +6,6 @@ namespace Ivy.CommandCenter.Tests;
 
 public class KeyVaultServiceThreadSafetyTests
 {
-    private static readonly EncryptionService DummyEncryption = new(RandomNumberGenerator.GetBytes(32));
-
     private class InMemoryVaultStore : IVaultStore
     {
         private readonly object _lock = new();
@@ -28,7 +25,7 @@ public class KeyVaultServiceThreadSafetyTests
     public async Task ConcurrentAddMasterKeys_DoesNotThrow()
     {
         var store = new InMemoryVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
         const int taskCount = 50;
 
         var tasks = Enumerable.Range(0, taskCount).Select(i => Task.Run(() =>
@@ -46,7 +43,7 @@ public class KeyVaultServiceThreadSafetyTests
     public async Task ConcurrentReadWhileWrite_DoesNotThrow()
     {
         var store = new InMemoryVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
         const int iterations = 100;
 
         var writeTask = Task.Run(() =>
@@ -73,7 +70,7 @@ public class KeyVaultServiceThreadSafetyTests
     public async Task RotateEncryptionKeyAsync_ConcurrentReads_NoCorruption()
     {
         var store = new InMemoryVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         // Seed several master keys and scoped keys
         for (var i = 0; i < 10; i++)
@@ -131,7 +128,7 @@ public class KeyVaultServiceThreadSafetyTests
     public void GetMasterKeys_ReturnsDefensiveCopy()
     {
         var store = new InMemoryVaultStore();
-        var svc = new KeyVaultService(store, DummyEncryption);
+        var svc = new KeyVaultService(store, KeyVaultTestHelpers.DummyEncryption);
 
         svc.AddMasterKey(new MasterKey { Name = "Original", Value = "v1" });
 
