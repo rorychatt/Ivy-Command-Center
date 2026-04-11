@@ -64,7 +64,8 @@ public class MigrationTests : IDisposable
         File.WriteAllText(_vaultPath, legacyJson);
 
         // Load should pick up the plaintext Token via migration
-        var svc = new KeyVaultService(_encryption, _tempDir, _vaultPath);
+        var store = new JsonFileVaultStore(_encryption, _tempDir, _vaultPath);
+        var svc = new KeyVaultService(store);
         var sk = svc.GetScopedKey("sk1");
         Assert.NotNull(sk);
         Assert.Equal("icc_legacy-plaintext-token", sk!.Token);
@@ -78,7 +79,8 @@ public class MigrationTests : IDisposable
         Assert.Contains("EncryptedToken", savedJson);
 
         // Reload and verify token is still accessible
-        var svc2 = new KeyVaultService(_encryption, _tempDir, _vaultPath);
+        var store2 = new JsonFileVaultStore(_encryption, _tempDir, _vaultPath);
+        var svc2 = new KeyVaultService(store2);
         var reloaded = svc2.GetScopedKey("sk1");
         Assert.NotNull(reloaded);
         Assert.Equal("icc_legacy-plaintext-token", reloaded!.Token);

@@ -24,9 +24,15 @@ public class ScopedKey
 
     public bool IsRevoked { get; set; }
 
+    public string? CreatedByUserId { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public bool IsExpired => ExpiresAt.HasValue && ExpiresAt.Value < DateTime.UtcNow;
 
     public bool IsActive => !IsRevoked && !IsExpired;
+
+    public string MaskedToken => Token.Length > 4
+        ? Token[..4] + new string('*', Token.Length - 4)
+        : new string('*', Token.Length);
 }
