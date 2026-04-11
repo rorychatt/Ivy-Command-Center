@@ -192,10 +192,33 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         var token1 = svc.GetScopedKey(sk1.Id)!.Token;
         var token2 = svc.GetScopedKey(sk2.Id)!.Token;
 
+        // Capture on-disk ciphertext before rotation
+        var jsonBefore = File.ReadAllText(_vaultPath);
+
         // Rotate using async variant
         await svc.RotateEncryptionKeyAsync();
 
-        // Reload with the same encryption service (which now has the new key)
+        // Verify on-disk ciphertext changed after rotation
+        var jsonAfter = File.ReadAllText(_vaultPath);
+        Assert.NotEqual(jsonBefore, jsonAfter);
+
+        // Verify old key triggers DecryptionFailed flag
+        var oldEncryption = new EncryptionService(_originalKeyBytes);
+        var oldStore = new JsonFileVaultStore(oldEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath);
+        var svc3 = new KeyVaultService(oldStore, oldEncryption);
+
+        Assert.True(svc3.GetMasterKey(mk1.Id)!.DecryptionFailed);
+        Assert.True(svc3.GetMasterKey(mk2.Id)!.DecryptionFailed);
+        Assert.True(svc3.GetScopedKey(sk1.Id)!.DecryptionFailed);
+        Assert.True(svc3.GetScopedKey(sk2.Id)!.DecryptionFailed);
+
+        Assert.Equal("", svc3.GetMasterKey(mk1.Id)!.Value);
+        Assert.Equal("", svc3.GetMasterKey(mk2.Id)!.Value);
+        Assert.Equal("", svc3.GetScopedKey(sk1.Id)!.Token);
+        Assert.Equal("", svc3.GetScopedKey(sk2.Id)!.Token);
+
+        // _encryption was mutated in-place by RotateKey() — it now holds the new key,
+        // so this new service + store will decrypt with the rotated key.
         var svc2 = new KeyVaultService(new JsonFileVaultStore(_encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath), _encryption);
 
         // All master key values should round-trip
