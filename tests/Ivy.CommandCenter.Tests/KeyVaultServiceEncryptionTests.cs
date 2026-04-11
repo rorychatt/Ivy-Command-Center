@@ -26,7 +26,7 @@ public class KeyVaultServiceEncryptionTests : IDisposable
             Directory.Delete(_tempDir, true);
     }
 
-    private KeyVaultService CreateService() => new(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath));
+    private KeyVaultService CreateService() => new(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath), _encryption);
 
     [Fact]
     public void MasterKey_Value_RoundTrips_Through_SaveLoad()
@@ -113,7 +113,7 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         svc.RotateEncryptionKey();
 
         // Reload with the same encryption service (which now has the new key)
-        var svc2 = new KeyVaultService(_encryption, _tempDir, _vaultPath);
+        var svc2 = new KeyVaultService(new JsonFileVaultStore(_encryption, _tempDir, _vaultPath), _encryption);
 
         // All master key values should round-trip
         Assert.Equal("secret-value-1", svc2.GetMasterKey(mk1.Id)!.Value);
