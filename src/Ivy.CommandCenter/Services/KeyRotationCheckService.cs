@@ -1,14 +1,23 @@
+using Microsoft.Extensions.Logging;
+
 namespace Ivy.CommandCenter.Services;
 
-public static class KeyRotationCheckService
+public class KeyRotationCheckService
 {
-    public static void CheckAndRotate(IEncryptionService encryption, IKeyVaultService vault, KeyRotationPolicy policy)
+    private readonly ILogger<KeyRotationCheckService> _logger;
+
+    public KeyRotationCheckService(ILogger<KeyRotationCheckService> logger)
     {
-        Console.WriteLine("[Info] Running key rotation check...");
+        _logger = logger;
+    }
+
+    public void CheckAndRotate(IEncryptionService encryption, IKeyVaultService vault, KeyRotationPolicy policy)
+    {
+        _logger.LogInformation("Running key rotation check...");
 
         if (policy.MaxAgeDays <= 0)
         {
-            Console.WriteLine("[Info] Key rotation policy is disabled (MaxAgeDays=0). Skipping check.");
+            _logger.LogInformation("Key rotation policy is disabled (MaxAgeDays=0). Skipping check.");
             return;
         }
 
@@ -16,18 +25,21 @@ public static class KeyRotationCheckService
 
         if (keyAge.TotalDays < policy.MaxAgeDays)
         {
-            Console.WriteLine($"[Info] Encryption key is {keyAge.TotalDays:F0} days old (policy: {policy.MaxAgeDays} days). No rotation needed.");
+            _logger.LogInformation("Encryption key is {KeyAgeDays} days old (policy: {MaxAgeDays} days). No rotation needed.",
+                (int)keyAge.TotalDays, policy.MaxAgeDays);
             return;
         }
 
         if (policy.AutoRotate)
         {
             vault.RotateEncryptionKey();
-            Console.WriteLine($"[Info] Encryption key was {keyAge.TotalDays:F0} days old (policy: {policy.MaxAgeDays} days). Key has been automatically rotated.");
+            _logger.LogInformation("Encryption key was {KeyAgeDays} days old (policy: {MaxAgeDays} days). Key has been automatically rotated.",
+                (int)keyAge.TotalDays, policy.MaxAgeDays);
         }
         else
         {
-            Console.WriteLine($"[Warning] Encryption key is {keyAge.TotalDays:F0} days old (policy: {policy.MaxAgeDays} days). Run key rotation to comply.");
+            _logger.LogWarning("Encryption key is {KeyAgeDays} days old (policy: {MaxAgeDays} days). Run key rotation to comply.",
+                (int)keyAge.TotalDays, policy.MaxAgeDays);
         }
     }
 }

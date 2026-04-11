@@ -31,7 +31,11 @@ public class KeyVaultService : IKeyVaultService
 
     public MasterKey? GetMasterKey(string id)
     {
-        lock (_lock) { return _data.MasterKeys.FirstOrDefault(k => k.Id == id); }
+        lock (_lock)
+        {
+            var key = _data.MasterKeys.FirstOrDefault(k => k.Id == id);
+            return key is not null ? key with { } : null;
+        }
     }
 
     public void AddMasterKey(MasterKey key)
@@ -81,7 +85,11 @@ public class KeyVaultService : IKeyVaultService
 
     public Resource? GetResource(string id)
     {
-        lock (_lock) { return _data.Resources.FirstOrDefault(r => r.Id == id); }
+        lock (_lock)
+        {
+            var res = _data.Resources.FirstOrDefault(r => r.Id == id);
+            return res is not null ? res with { } : null;
+        }
     }
 
     public void AddResource(Resource resource)
@@ -133,7 +141,11 @@ public class KeyVaultService : IKeyVaultService
 
     public ScopedKey? GetScopedKey(string id)
     {
-        lock (_lock) { return _data.ScopedKeys.FirstOrDefault(s => s.Id == id); }
+        lock (_lock)
+        {
+            var key = _data.ScopedKeys.FirstOrDefault(s => s.Id == id);
+            return key is not null ? key with { Permissions = key.Permissions.Select(p => p with { }).ToList() } : null;
+        }
     }
 
     public void AddScopedKey(ScopedKey scopedKey)
@@ -144,6 +156,18 @@ public class KeyVaultService : IKeyVaultService
                 throw new InvalidOperationException($"A scoped key with ID '{scopedKey.Id}' already exists.");
             scopedKey.Token = GenerateToken();
             _data.ScopedKeys.Add(scopedKey);
+            Save();
+        }
+    }
+
+    public void UpdateScopedKey(ScopedKey scopedKey)
+    {
+        lock (_lock)
+        {
+            var index = _data.ScopedKeys.FindIndex(s => s.Id == scopedKey.Id);
+            if (index < 0)
+                throw new KeyNotFoundException($"Scoped key with ID '{scopedKey.Id}' not found.");
+            _data.ScopedKeys[index] = scopedKey;
             Save();
         }
     }
@@ -257,7 +281,11 @@ public class KeyVaultService : IKeyVaultService
 
     public User? GetUser(string id)
     {
-        lock (_lock) { return _data.Users.FirstOrDefault(u => u.Id == id); }
+        lock (_lock)
+        {
+            var user = _data.Users.FirstOrDefault(u => u.Id == id);
+            return user is not null ? user with { RoleNames = [.. user.RoleNames] } : null;
+        }
     }
 
     public void AddUser(User user)
@@ -304,12 +332,20 @@ public class KeyVaultService : IKeyVaultService
 
     public Role? GetRole(string id)
     {
-        lock (_lock) { return _data.Roles.FirstOrDefault(r => r.Id == id); }
+        lock (_lock)
+        {
+            var role = _data.Roles.FirstOrDefault(r => r.Id == id);
+            return role is not null ? role with { Permissions = role.Permissions.Select(p => p with { }).ToList() } : null;
+        }
     }
 
     public Role? GetRoleByName(string name)
     {
-        lock (_lock) { return _data.Roles.FirstOrDefault(r => r.Name == name); }
+        lock (_lock)
+        {
+            var role = _data.Roles.FirstOrDefault(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            return role is not null ? role with { Permissions = role.Permissions.Select(p => p with { }).ToList() } : null;
+        }
     }
 
     public void AddRole(Role role)
@@ -357,30 +393,27 @@ public class KeyVaultService : IKeyVaultService
 
     private void SeedDefaults()
     {
-        lock (_lock)
+        try
         {
-            if (_data.Roles.Count == 0)
+            AddRole(new Role
             {
-                _data.Roles.Add(new Role
-                {
-                    Name = "Admin",
-                    Description = "Full access to all resources",
-                    Permissions = [new RolePermission { ResourceId = "*", Actions = AllowedActions.All }],
-                    IsBuiltIn = true
-                });
-            }
-
-            if (_data.Users.Count == 0)
-            {
-                _data.Users.Add(new User
-                {
-                    Username = "admin",
-                    DisplayName = "Administrator",
-                    RoleNames = ["Admin"]
-                });
-            }
-
-            Save();
+                Name = "Admin",
+                Description = "Full access to all resources",
+                Permissions = [new RolePermission { ResourceId = "*", Actions = AllowedActions.All }],
+                IsBuiltIn = true
+            });
         }
+        catch (InvalidOperationException) { }
+
+        try
+        {
+            AddUser(new User
+            {
+                Username = "admin",
+                DisplayName = "Administrator",
+                RoleNames = ["Admin"]
+            });
+        }
+        catch (InvalidOperationException) { }
     }
 }

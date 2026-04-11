@@ -16,6 +16,28 @@ cd IvyCommandCenter
 dotnet run
 ```
 
+## Authentication
+
+Authentication uses vault-stored users with Argon2 password hashing and JWT tokens.
+
+### Required User Secrets
+
+```bash
+dotnet user-secrets set "BasicAuth:HashSecret" "<base64-encoded-secret>"
+dotnet user-secrets set "BasicAuth:JwtSecret" "<base64-encoded-secret>"
+```
+
+| Secret | Purpose |
+|--------|---------|
+| `BasicAuth:HashSecret` | Argon2 password hashing secret |
+| `BasicAuth:JwtSecret` | JWT token signing secret |
+
+> **Note:** `BasicAuth:Users` is no longer used. Login validates against vault-stored users managed through the Command Center UI. If you have this secret configured, it can be safely removed.
+
+### Default Admin
+
+On first run, a default admin user is seeded. Change the default password after initial setup.
+
 ## Storage
 
 Data is stored in `~/.ivy-command-center/vault.json`.

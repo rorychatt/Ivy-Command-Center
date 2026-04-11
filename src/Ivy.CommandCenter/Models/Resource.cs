@@ -20,7 +20,7 @@ public enum AllowedActions
     All = Read | Write | Delete | Execute
 }
 
-public class Resource
+public record Resource
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
 

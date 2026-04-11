@@ -112,6 +112,18 @@ public class KeyVaultServiceDuplicateIdTests
     }
 
     [Fact]
+    public void GetRoleByName_CaseInsensitive_FindsRole()
+    {
+        var store = new MockVaultStore();
+        var svc = new KeyVaultService(store, DummyEncryption);
+        svc.AddRole(new Role { Name = "Reader", Description = "Read-only" });
+
+        Assert.NotNull(svc.GetRoleByName("reader"));
+        Assert.NotNull(svc.GetRoleByName("READER"));
+        Assert.NotNull(svc.GetRoleByName("Reader"));
+    }
+
+    [Fact]
     public void AddMasterKey_UniqueId_Succeeds()
     {
         var store = new MockVaultStore();
