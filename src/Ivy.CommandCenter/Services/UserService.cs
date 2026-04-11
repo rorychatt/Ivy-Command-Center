@@ -14,7 +14,7 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
 
     public User CreateUser(string username, string? displayName, string? email, List<string> roleNames, string? password = null)
     {
-        if (vault.GetUsers().Any(u => u.Username.Equals(username, StringComparison.OrdinalIgnoreCase)))
+        if (vault.GetUserByUsername(username) is not null)
             throw new ArgumentException($"Username '{username}' is already taken.");
 
         foreach (var roleName in roleNames)
@@ -49,8 +49,7 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
 
     public bool VerifyPassword(string username, string password)
     {
-        var user = vault.GetUsers()
-            .FirstOrDefault(u => u.Username.Equals(username, StringComparison.OrdinalIgnoreCase));
+        var user = vault.GetUserByUsername(username);
 
         if (user is null || !user.IsActive || string.IsNullOrEmpty(user.PasswordHash))
             return false;

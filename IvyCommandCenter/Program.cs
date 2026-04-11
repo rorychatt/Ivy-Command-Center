@@ -41,7 +41,7 @@ server.UseWebApplication(app =>
     // Seed default admin password if the admin user has no password hash
     var vault = app.Services.GetRequiredService<IKeyVaultService>();
     var userService = app.Services.GetRequiredService<IUserService>();
-    var admin = vault.GetUsers().FirstOrDefault(u => u.Username == "admin");
+    var admin = vault.GetUserByUsername("admin");
     if (admin is not null && string.IsNullOrEmpty(admin.PasswordHash))
     {
         userService.SetPassword(admin.Id, "admin");

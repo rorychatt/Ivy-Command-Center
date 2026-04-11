@@ -76,7 +76,7 @@ public class UserServiceTests : IDisposable
         // Create a second role
         _vault.AddRole(new Role { Name = "Reader", Description = "Read-only access" });
 
-        var seededAdmin = _vault.GetUsers().First(u => u.Username == "admin");
+        var seededAdmin = _vault.GetUserByUsername("admin")!;
         _userService.AssignRole(seededAdmin.Id, "Reader");
 
         var updated = _vault.GetUser(seededAdmin.Id)!;
@@ -122,7 +122,7 @@ public class UserServiceTests : IDisposable
     public void CheckAccess_ActiveUserWithPermission_ReturnsTrue()
     {
         // Seeded admin has Admin role with wildcard "*" => AllowedActions.All
-        var admin = _vault.GetUsers().First(u => u.Username == "admin");
+        var admin = _vault.GetUserByUsername("admin")!;
 
         Assert.True(_userService.CheckAccess(admin.Id, "any-resource", AllowedActions.Read));
         Assert.True(_userService.CheckAccess(admin.Id, "any-resource", AllowedActions.Write));
@@ -171,7 +171,7 @@ public class UserServiceTests : IDisposable
     public void DeleteUser_LastAdmin_Throws()
     {
         // Only seeded admin exists with Admin role
-        var admin = _vault.GetUsers().First(u => u.Username == "admin");
+        var admin = _vault.GetUserByUsername("admin")!;
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             _userService.DeleteUser(admin.Id));
@@ -344,7 +344,7 @@ public class UserServiceTests : IDisposable
     [Fact]
     public void IsUsingDefaultCredentials_ReturnsFalseAfterRenamingAdmin()
     {
-        var admin = _vault.GetUsers().First(u => u.Username == "admin");
+        var admin = _vault.GetUserByUsername("admin")!;
         admin.Username = "superadmin";
         _vault.UpdateUser(admin);
 
