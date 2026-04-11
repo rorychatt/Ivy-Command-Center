@@ -20,7 +20,7 @@ public class UsersApp : ViewBase
 {
     public override object? Build()
     {
-        var vault = UseService<KeyVaultService>();
+        var vault = UseService<IKeyVaultService>();
         var userService = UseService<UserService>();
         var client = UseService<IClientProvider>();
         var refreshToken = UseRefreshToken();
@@ -130,7 +130,7 @@ public class UsersApp : ViewBase
 
 public class CreateUserDialog(
     IState<bool> isOpen,
-    KeyVaultService vault,
+    IKeyVaultService vault,
     UserService userService,
     IClientProvider client,
     RefreshToken refreshToken) : ViewBase
@@ -195,7 +195,7 @@ public class CreateUserDialog(
 
 public class EditUserDialog(
     IState<string?> editingUserId,
-    KeyVaultService vault,
+    IKeyVaultService vault,
     IClientProvider client,
     RefreshToken refreshToken) : ViewBase
 {
