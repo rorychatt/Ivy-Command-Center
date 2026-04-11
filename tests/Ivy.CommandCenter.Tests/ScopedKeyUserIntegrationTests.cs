@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
 
-namespace IvyCommandCenter.Tests;
+namespace Ivy.CommandCenter.Tests;
 
 public class ScopedKeyUserIntegrationTests : IDisposable
 {
@@ -19,8 +19,8 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         Directory.CreateDirectory(_tempDir);
         var encryption = new EncryptionService(RandomNumberGenerator.GetBytes(32));
         var vaultPath = Path.Combine(_tempDir, "vault.json");
-        var vaultStore = new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, vaultPath);
-        _vault = new KeyVaultService(vaultStore, encryption);
+        var store = new JsonFileVaultStore(encryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, vaultPath);
+        _vault = new KeyVaultService(store, encryption);
         _userService = new UserService(_vault);
         _scopedKeyService = new ScopedKeyService(_vault, _userService);
 
@@ -152,5 +152,75 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Write));
         Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Delete));
         Assert.False(_scopedKeyService.ValidateAccess(key.Token, "nonexistent", AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ValidateAccess_CreatorDeactivated_ReturnsFalse()
+    {
+        var user = _userService.CreateUser("active-user", "Active", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "User Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Deactivate the creator
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ValidateAccess_CreatorActive_ReturnsTrue()
+    {
+        var user = _userService.CreateUser("still-active", "Active", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Active Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ValidateAccess_CreatorDeleted_ReturnsFalse()
+    {
+        var user = _userService.CreateUser("doomed-user", "Doomed", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Doomed Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Delete the creator from the vault
+        _vault.DeleteUser(user.Id);
+
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ValidateAccess_NoCreator_SkipsUserCheck()
+    {
+        var resourceId = GetTestResourceId();
+
+        // Create a key without CreatedByUserId
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "No Creator Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null);
+
+        // Deactivate all users — should not affect validation
+        foreach (var user in _vault.GetUsers().ToList())
+        {
+            user.IsActive = false;
+            _vault.UpdateUser(user);
+        }
+
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
     }
 }

@@ -20,7 +20,7 @@ public class UsersApp : ViewBase
 {
     public override object? Build()
     {
-        var vault = UseService<KeyVaultService>();
+        var vault = UseService<IKeyVaultService>();
         var userService = UseService<UserService>();
         var client = UseService<IClientProvider>();
         var refreshToken = UseRefreshToken();
@@ -103,7 +103,7 @@ public class UsersApp : ViewBase
                 : null,
 
             editingUserId.Value is not null
-                ? new EditUserDialog(editingUserId, vault, client, refreshToken)
+                ? new EditUserDialog(editingUserId, vault, userService, client, refreshToken)
                 : null
         ).Gap(4).Padding(6);
     }
@@ -130,7 +130,7 @@ public class UsersApp : ViewBase
 
 public class CreateUserDialog(
     IState<bool> isOpen,
-    KeyVaultService vault,
+    IKeyVaultService vault,
     UserService userService,
     IClientProvider client,
     RefreshToken refreshToken) : ViewBase
@@ -195,7 +195,8 @@ public class CreateUserDialog(
 
 public class EditUserDialog(
     IState<string?> editingUserId,
-    KeyVaultService vault,
+    IKeyVaultService vault,
+    UserService userService,
     IClientProvider client,
     RefreshToken refreshToken) : ViewBase
 {
@@ -260,9 +261,21 @@ public class EditUserDialog(
                 user.DisplayName = string.IsNullOrWhiteSpace(form.Value.DisplayName) ? null : form.Value.DisplayName;
                 user.Email = string.IsNullOrWhiteSpace(form.Value.Email) ? null : form.Value.Email;
                 user.RoleNames = selectedRoles.Value.ToList();
-                user.IsActive = isActive.Value;
 
-                vault.UpdateUser(user);
+                if (user.IsActive && !isActive.Value)
+                {
+                    userService.DeactivateUser(user.Id, user);
+                }
+                else if (!user.IsActive && isActive.Value)
+                {
+                    userService.ReactivateUser(user.Id, user);
+                }
+                else
+                {
+                    user.IsActive = isActive.Value;
+                    vault.UpdateUser(user);
+                }
+
                 client.Toast($"User '{user.Username}' updated.", "Users");
                 editingUserId.Set(null);
                 refreshToken.Refresh();

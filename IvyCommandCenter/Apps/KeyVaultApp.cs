@@ -24,12 +24,15 @@ public class KeyVaultApp : ViewBase
 {
     public override object? Build()
     {
-        var vault = UseService<KeyVaultService>();
+        var vault = UseService<IKeyVaultService>();
         var client = UseService<IClientProvider>();
         var refreshToken = UseRefreshToken();
 
         var showCreate = UseState(false);
         var showValueFor = UseState<string?>(null);
+        var showEdit = UseState(false);
+        var editKeyId = UseState<string?>(null);
+        var editForm = UseState(() => new MasterKeyForm());
 
         var keys = vault.GetMasterKeys();
 
@@ -38,8 +41,26 @@ public class KeyVaultApp : ViewBase
         return Layout.Vertical(
             Layout.Horizontal(
                 Text.H2("Key Vault"),
-                new Button("Add Key", onClick: _ => showCreate.Set(true))
-                    .Icon(Icons.Plus).Variant(ButtonVariant.Primary)
+                Layout.Horizontal(
+                    new Button("Rotate Encryption Key", onClick: async _ =>
+                    {
+                        try
+                        {
+                            var progress = new Progress<string>(msg => client.Toast(msg, "Key Vault"));
+                            await vault.RotateEncryptionKeyAsync(progress);
+                            refreshToken.Refresh();
+                        }
+                        catch (Exception ex)
+                        {
+                            client.Toast($"Key rotation failed: {ex.Message}", "Key Vault");
+                        }
+                    }).Icon(Icons.RefreshCw).Variant(ButtonVariant.Outline)
+                        .WithConfirm(
+                            "This will generate a new encryption key and re-encrypt all vault entries. A backup of the old key will be saved to .vault-key.bak. Continue?",
+                            "Confirm Key Rotation", confirmLabel: "Rotate", destructive: true),
+                    new Button("Add Key", onClick: _ => showCreate.Set(true))
+                        .Icon(Icons.Plus).Variant(ButtonVariant.Primary)
+                ).Gap(2)
             ).AlignContent(Align.SpaceBetween).Width(Size.Full()),
 
             keys.Count == 0
@@ -60,8 +81,18 @@ public class KeyVaultApp : ViewBase
                                         showValueFor.Set(showValueFor.Value == key.Id ? null : key.Id))
                                         .Icon(showValueFor.Value == key.Id ? Icons.EyeOff : Icons.Eye)
                                         .Variant(ButtonVariant.Outline),
-                                    new Button("Edit", onClick: _ => { })
-                                        .Icon(Icons.Pencil).Variant(ButtonVariant.Outline),
+                                    new Button("Edit", onClick: _ =>
+                                    {
+                                        editForm.Set(new MasterKeyForm
+                                        {
+                                            Name = key.Name,
+                                            Provider = key.Provider,
+                                            ResourceType = key.ResourceType,
+                                            Value = key.Value
+                                        });
+                                        editKeyId.Set(key.Id);
+                                        showEdit.Set(true);
+                                    }).Icon(Icons.Pencil).Variant(ButtonVariant.Outline),
                                     new Button("Delete", onClick: _ =>
                                     {
                                         vault.DeleteMasterKey(key.Id);
@@ -97,6 +128,29 @@ public class KeyVaultApp : ViewBase
                         await Task.CompletedTask;
                     })
                     .ToDialog(showCreate, "Add Master Key")
+                : null,
+
+            showEdit.Value
+                ? editForm.Value.ToForm("Edit Key")
+                    .OnSubmit(async model =>
+                    {
+                        var existing = vault.GetMasterKey(editKeyId.Value!);
+                        if (existing is not null)
+                        {
+                            existing.Name = model.Name;
+                            existing.Provider = model.Provider;
+                            existing.ResourceType = model.ResourceType;
+                            existing.Value = model.Value;
+                            vault.UpdateMasterKey(existing);
+                            client.Toast($"Key '{model.Name}' updated.", "Key Vault");
+                        }
+                        showEdit.Set(false);
+                        editKeyId.Set(null);
+                        editForm.Set(new MasterKeyForm());
+                        refreshToken.Refresh();
+                        await Task.CompletedTask;
+                    })
+                    .ToDialog(showEdit, "Edit Master Key")
                 : null
         ).Gap(4).Padding(6);
     }

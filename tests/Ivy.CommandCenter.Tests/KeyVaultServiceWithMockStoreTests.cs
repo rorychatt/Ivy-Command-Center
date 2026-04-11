@@ -1,12 +1,13 @@
 using System.Security.Cryptography;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
-using Xunit;
 
 namespace Ivy.CommandCenter.Tests;
 
 public class KeyVaultServiceWithMockStoreTests
 {
+    private static readonly EncryptionService DummyEncryption = new(RandomNumberGenerator.GetBytes(32));
+
     private class MockVaultStore : IVaultStore
     {
         public VaultData Data { get; set; } = new();
@@ -19,6 +20,8 @@ public class KeyVaultServiceWithMockStoreTests
             Data = data;
             SaveCount++;
         }
+
+        public void RotateEncryptionKey() { }
     }
 
     private static KeyVaultService CreateService(MockVaultStore store) =>
