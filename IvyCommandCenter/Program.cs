@@ -45,8 +45,6 @@ server.UseWebApplication(app =>
     if (admin is not null && string.IsNullOrEmpty(admin.PasswordHash))
     {
         userService.SetPassword(admin.Id, "admin");
-        var logger = app.Services.GetRequiredService<ILogger<Program>>();
-        logger.LogWarning("Default admin password set to 'admin'. Change it immediately.");
     }
 });
 

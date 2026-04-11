@@ -418,6 +418,28 @@ public class UserServiceTests : IDisposable
     }
 
     [Fact]
+    public void IsDefaultPassword_ReturnsTrueForAdminDefault()
+    {
+        var admin = _vault.GetUsers().First(u => u.Username == "admin");
+        _userService.SetPassword(admin.Id, "admin");
+
+        Assert.True(_userService.IsDefaultPassword(admin.Id));
+    }
+
+    [Fact]
+    public void IsDefaultPassword_ReturnsFalseAfterChange()
+    {
+        var admin = _vault.GetUsers().First(u => u.Username == "admin");
+        _userService.SetPassword(admin.Id, "admin");
+
+        Assert.True(_userService.IsDefaultPassword(admin.Id));
+
+        _userService.SetPassword(admin.Id, "newSecurePassword123");
+
+        Assert.False(_userService.IsDefaultPassword(admin.Id));
+    }
+
+    [Fact]
     public void SetPassword_NonExistentUser_Throws()
     {
         var ex = Assert.Throws<ArgumentException>(() =>

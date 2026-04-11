@@ -29,6 +29,10 @@ public interface IKeyVaultService
     // Credential detection
     bool IsUsingDefaultCredentials();
 
+    // Setup wizard
+    bool NeedsSetup();
+    void CompleteSetup();
+
     // Encryption
     void RotateEncryptionKey();
     Task RotateEncryptionKeyAsync(IProgress<string>? progress = null);

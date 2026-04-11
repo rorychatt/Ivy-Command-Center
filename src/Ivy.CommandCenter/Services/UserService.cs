@@ -176,6 +176,21 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
         vault.UpdateUser(user);
     }
 
+    public bool IsDefaultPassword(string userId)
+    {
+        var user = vault.GetUser(userId)
+            ?? throw new ArgumentException($"User '{userId}' not found.");
+
+        if (string.IsNullOrEmpty(user.PasswordHash))
+            return false;
+
+        return Argon2.Verify(user.PasswordHash, new Argon2Config
+        {
+            Password = Encoding.UTF8.GetBytes("admin"),
+            Secret = _hashSecret ?? [],
+        });
+    }
+
     public void DeleteUser(string userId, User? user = null)
     {
         user ??= vault.GetUser(userId)
