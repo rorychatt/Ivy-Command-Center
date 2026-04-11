@@ -29,7 +29,7 @@ public class ScopedKeyUserIntegrationTests : IDisposable
             })
             .Build();
         _userService = new UserService(_vault, config);
-        _scopedKeyService = new ScopedKeyService(_vault, _userService);
+        _scopedKeyService = new ScopedKeyService(_vault, _userService, config);
 
         // Create a master key and resource for testing
         var masterKey = new MasterKey { Name = "TestKey", Provider = "Test", Value = "test-value" };
@@ -301,5 +301,74 @@ public class ScopedKeyUserIntegrationTests : IDisposable
 
         // Now should re-fetch and see deactivated user
         Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public async Task ValidateAccess_CustomCacheTtl_ExpiresAtConfiguredInterval()
+    {
+        // Arrange: create a service with a 1-second TTL
+        var shortTtlConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+                ["ScopedKeyService:CacheTtlSeconds"] = "1",
+            })
+            .Build();
+        var shortTtlService = new ScopedKeyService(_vault, _userService, shortTtlConfig);
+
+        var user = _userService.CreateUser("short-ttl-user", "ShortTtl", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = shortTtlService.CreateScopedKey(
+            _masterKeyId, "Short TTL Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache — should be true
+        Assert.True(shortTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate user
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Within TTL — cache still returns true
+        Assert.True(shortTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Wait for cache to expire (1 second TTL)
+        await Task.Delay(1100);
+
+        // After TTL — cache expired, should re-fetch and see deactivated user
+        Assert.False(shortTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void ValidateAccess_NoCacheTtlConfig_DefaultsTo30Seconds()
+    {
+        // Arrange: create a service with no CacheTtlSeconds configured
+        var noTtlConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            })
+            .Build();
+        var defaultTtlService = new ScopedKeyService(_vault, _userService, noTtlConfig);
+
+        var user = _userService.CreateUser("default-ttl-user", "DefaultTtl", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = defaultTtlService.CreateScopedKey(
+            _masterKeyId, "Default TTL Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache
+        Assert.True(defaultTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate user
+        user.IsActive = false;
+        _vault.UpdateUser(user);
+
+        // Cache should still return true (within 30-second default TTL)
+        Assert.True(defaultTtlService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
     }
 }

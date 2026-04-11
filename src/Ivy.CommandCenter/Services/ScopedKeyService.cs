@@ -1,11 +1,13 @@
 using System.Collections.Concurrent;
 using Ivy.CommandCenter.Models;
+using Microsoft.Extensions.Configuration;
 
 namespace Ivy.CommandCenter.Services;
 
-public class ScopedKeyService(IKeyVaultService vault, IUserService userService)
+public class ScopedKeyService(IKeyVaultService vault, IUserService userService, IConfiguration configuration)
 {
-    private static readonly TimeSpan UserCacheTtl = TimeSpan.FromSeconds(30);
+    private readonly TimeSpan _userCacheTtl = TimeSpan.FromSeconds(
+        int.TryParse(configuration["ScopedKeyService:CacheTtlSeconds"], out var ttl) ? ttl : 30);
     private readonly ConcurrentDictionary<string, (bool isActive, DateTime cachedAt)> _userActiveCache = new();
     public ScopedKey CreateScopedKey(string masterKeyId, string label, List<Permission> permissions, DateTime? expiresAt, string? createdByUserId = null)
     {
@@ -86,7 +88,7 @@ public class ScopedKeyService(IKeyVaultService vault, IUserService userService)
     private bool IsCreatorActive(string userId)
     {
         if (_userActiveCache.TryGetValue(userId, out var cached)
-            && DateTime.UtcNow - cached.cachedAt < UserCacheTtl)
+            && DateTime.UtcNow - cached.cachedAt < _userCacheTtl)
         {
             return cached.isActive;
         }
