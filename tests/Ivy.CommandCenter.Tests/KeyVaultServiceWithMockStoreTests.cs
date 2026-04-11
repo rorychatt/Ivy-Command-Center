@@ -373,4 +373,57 @@ public class KeyVaultServiceWithMockStoreTests
 
         Assert.Null(result);
     }
+
+    [Fact]
+    public void GetScopedKey_AfterDelete_IndexRemainsConsistent()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        var mk = new MasterKey { Name = "MK", Provider = "Test", Value = "v" };
+        svc.AddMasterKey(mk);
+
+        var sk1 = new ScopedKey { MasterKeyId = mk.Id, Label = "Key1" };
+        var sk2 = new ScopedKey { MasterKeyId = mk.Id, Label = "Key2" };
+        var sk3 = new ScopedKey { MasterKeyId = mk.Id, Label = "Key3" };
+        svc.AddScopedKey(sk1);
+        svc.AddScopedKey(sk2);
+        svc.AddScopedKey(sk3);
+
+        svc.DeleteScopedKey(sk2.Id);
+
+        Assert.NotNull(svc.GetScopedKey(sk1.Id));
+        Assert.Null(svc.GetScopedKey(sk2.Id));
+        Assert.NotNull(svc.GetScopedKey(sk3.Id));
+        Assert.Equal("Key1", svc.GetScopedKey(sk1.Id)!.Label);
+        Assert.Equal("Key3", svc.GetScopedKey(sk3.Id)!.Label);
+    }
+
+    [Fact]
+    public void GetScopedKey_AfterBulkDeleteViaMasterKey_IndexRemainsConsistent()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        var mk1 = new MasterKey { Name = "MK1", Provider = "Test", Value = "v1" };
+        var mk2 = new MasterKey { Name = "MK2", Provider = "Test", Value = "v2" };
+        svc.AddMasterKey(mk1);
+        svc.AddMasterKey(mk2);
+
+        var sk1 = new ScopedKey { MasterKeyId = mk1.Id, Label = "SK-MK1-A" };
+        var sk2 = new ScopedKey { MasterKeyId = mk1.Id, Label = "SK-MK1-B" };
+        var sk3 = new ScopedKey { MasterKeyId = mk2.Id, Label = "SK-MK2-A" };
+        var sk4 = new ScopedKey { MasterKeyId = mk2.Id, Label = "SK-MK2-B" };
+        svc.AddScopedKey(sk1);
+        svc.AddScopedKey(sk2);
+        svc.AddScopedKey(sk3);
+        svc.AddScopedKey(sk4);
+
+        svc.DeleteMasterKey(mk1.Id);
+
+        Assert.Null(svc.GetScopedKey(sk1.Id));
+        Assert.Null(svc.GetScopedKey(sk2.Id));
+        Assert.NotNull(svc.GetScopedKey(sk3.Id));
+        Assert.NotNull(svc.GetScopedKey(sk4.Id));
+        Assert.Equal("SK-MK2-A", svc.GetScopedKey(sk3.Id)!.Label);
+        Assert.Equal("SK-MK2-B", svc.GetScopedKey(sk4.Id)!.Label);
+    }
 }
