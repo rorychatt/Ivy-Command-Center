@@ -6,7 +6,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Ivy.CommandCenter.Services;
 
-public class UserService(IKeyVaultService vault, IConfiguration configuration) : IUserService
+public class UserService(IKeyVaultService vault, IConfiguration configuration, IUserCacheInvalidator cacheInvalidator) : IUserService
 {
     private readonly byte[]? _hashSecret = configuration["BasicAuth:HashSecret"] is { } secret
         ? Convert.FromBase64String(secret)
@@ -163,6 +163,8 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration) :
         {
             vault.RevokeScopedKey(key.Id);
         }
+
+        cacheInvalidator.InvalidateUserCache(userId);
     }
 
     public void ReactivateUser(string userId, User? user = null)
@@ -174,9 +176,9 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration) :
         vault.UpdateUser(user);
     }
 
-    public void DeleteUser(string userId)
+    public void DeleteUser(string userId, User? user = null)
     {
-        var user = vault.GetUser(userId)
+        user ??= vault.GetUser(userId)
             ?? throw new ArgumentException($"User '{userId}' not found.");
 
         // Prevent deleting the last user with Admin role
@@ -188,5 +190,6 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration) :
         }
 
         vault.DeleteUser(userId);
+        cacheInvalidator.InvalidateUserCache(userId);
     }
 }

@@ -130,6 +130,117 @@ public class KeyVaultServiceWithMockStoreTests
     }
 
     [Fact]
+    public void GetUser_Returns_Defensive_Copy()
+    {
+        var store = new MockVaultStore();
+        var svc = new KeyVaultService(store, DummyEncryption);
+        svc.AddUser(new User { Id = "u1", Username = "alice", DisplayName = "Alice" });
+
+        var copy = svc.GetUser("u1")!;
+        copy.DisplayName = "Mutated";
+        copy.RoleNames.Add("Hacker");
+
+        var original = svc.GetUser("u1")!;
+        Assert.Equal("Alice", original.DisplayName);
+        Assert.DoesNotContain("Hacker", original.RoleNames);
+    }
+
+    [Fact]
+    public void GetMasterKey_Returns_Defensive_Copy()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        svc.AddMasterKey(new MasterKey { Id = "mk1", Name = "Key1", Provider = "AWS", Value = "secret" });
+
+        var copy = svc.GetMasterKey("mk1")!;
+        copy.Name = "Mutated";
+
+        var original = svc.GetMasterKey("mk1")!;
+        Assert.Equal("Key1", original.Name);
+    }
+
+    [Fact]
+    public void GetRole_Returns_Defensive_Copy()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        svc.AddRole(new Role
+        {
+            Id = "r1",
+            Name = "TestRole",
+            Description = "Desc",
+            Permissions = [new RolePermission { ResourceId = "res1", Actions = AllowedActions.Read }]
+        });
+
+        var copy = svc.GetRole("r1")!;
+        copy.Name = "Mutated";
+        copy.Permissions.Add(new RolePermission { ResourceId = "res2", Actions = AllowedActions.All });
+
+        var original = svc.GetRole("r1")!;
+        Assert.Equal("TestRole", original.Name);
+        Assert.Single(original.Permissions);
+    }
+
+    [Fact]
+    public void GetRoleByName_Returns_Defensive_Copy()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        svc.AddRole(new Role
+        {
+            Id = "r2",
+            Name = "NamedRole",
+            Description = "Desc",
+            Permissions = [new RolePermission { ResourceId = "res1", Actions = AllowedActions.Read }]
+        });
+
+        var copy = svc.GetRoleByName("NamedRole")!;
+        copy.Description = "Mutated";
+        copy.Permissions.Add(new RolePermission { ResourceId = "res2", Actions = AllowedActions.All });
+
+        var original = svc.GetRoleByName("NamedRole")!;
+        Assert.Equal("Desc", original.Description);
+        Assert.Single(original.Permissions);
+    }
+
+    [Fact]
+    public void GetResource_Returns_Defensive_Copy()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        svc.AddResource(new Resource { Id = "res1", MasterKeyId = "mk1", Name = "Res1", Path = "/test" });
+
+        var copy = svc.GetResource("res1")!;
+        copy.Name = "Mutated";
+
+        var original = svc.GetResource("res1")!;
+        Assert.Equal("Res1", original.Name);
+    }
+
+    [Fact]
+    public void GetScopedKey_Returns_Defensive_Copy()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        var sk = new ScopedKey
+        {
+            Id = "sk1",
+            MasterKeyId = "mk1",
+            Label = "TestKey",
+            Permissions = [new Permission { ResourceId = "res1", AllowedActions = AllowedActions.Read }]
+        };
+        svc.AddScopedKey(sk);
+
+        var copy = svc.GetScopedKey("sk1")!;
+        copy.Label = "Mutated";
+        copy.Permissions.Add(new Permission { ResourceId = "res2", AllowedActions = AllowedActions.All });
+
+        var original = svc.GetScopedKey("sk1")!;
+        Assert.Equal("TestKey", original.Label);
+        Assert.Single(original.Permissions);
+    }
+
+    [Fact]
     public void SeedDefaults_DoesNotDuplicate_WhenDefaultsAlreadyExist()
     {
         var store = new MockVaultStore
@@ -162,5 +273,32 @@ public class KeyVaultServiceWithMockStoreTests
 
         Assert.Single(svc.GetRoles());
         Assert.Single(svc.GetUsers());
+    }
+
+    [Fact]
+    public void UpdateScopedKey_ReplacesExistingAndSaves()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        var sk = new ScopedKey { MasterKeyId = "mk1", Label = "Original" };
+        svc.AddScopedKey(sk);
+        var countAfterAdd = store.SaveCount;
+
+        var updated = svc.GetScopedKey(sk.Id)!;
+        updated.Label = "Updated";
+        svc.UpdateScopedKey(updated);
+
+        Assert.True(store.SaveCount > countAfterAdd);
+        Assert.Equal("Updated", svc.GetScopedKey(sk.Id)!.Label);
+    }
+
+    [Fact]
+    public void UpdateScopedKey_ThrowsWhenNotFound()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        var sk = new ScopedKey { Id = "nonexistent", Label = "Test" };
+
+        Assert.Throws<KeyNotFoundException>(() => svc.UpdateScopedKey(sk));
     }
 }

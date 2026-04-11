@@ -122,11 +122,20 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         var jsonAfter = File.ReadAllText(_vaultPath);
         Assert.NotEqual(jsonBefore, jsonAfter);
 
-        // Verify old key cannot decrypt post-rotation data — construction triggers Load()
-        // which attempts decryption, so the exception is thrown during KeyVaultService creation
+        // Verify old key triggers DecryptionFailed flag
         var oldEncryption = new EncryptionService(_originalKeyBytes);
-        Assert.ThrowsAny<CryptographicException>(() =>
-            new KeyVaultService(new JsonFileVaultStore(oldEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath), oldEncryption));
+        var oldStore = new JsonFileVaultStore(oldEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath);
+        var svc3 = new KeyVaultService(oldStore, oldEncryption);
+
+        Assert.True(svc3.GetMasterKey(mk1.Id)!.DecryptionFailed);
+        Assert.True(svc3.GetMasterKey(mk2.Id)!.DecryptionFailed);
+        Assert.True(svc3.GetScopedKey(sk1.Id)!.DecryptionFailed);
+        Assert.True(svc3.GetScopedKey(sk2.Id)!.DecryptionFailed);
+
+        Assert.Equal("", svc3.GetMasterKey(mk1.Id)!.Value);
+        Assert.Equal("", svc3.GetMasterKey(mk2.Id)!.Value);
+        Assert.Equal("", svc3.GetScopedKey(sk1.Id)!.Token);
+        Assert.Equal("", svc3.GetScopedKey(sk2.Id)!.Token);
 
         // _encryption was mutated in-place by RotateKey() — it now holds the new key,
         // so this new service + store will decrypt with the rotated key.
@@ -220,6 +229,43 @@ public class KeyVaultServiceEncryptionTests : IDisposable
         Assert.Contains(messages, m => m.Contains("Encryption key rotated"));
         Assert.Contains(messages, m => m.Contains("Re-encrypted"));
         Assert.Contains(messages, m => m.Contains("Done."));
+    }
+
+    [Fact]
+    public void ReEncryptFailedKey_SavesWithCurrentDek()
+    {
+        // Create a key with the original encryption
+        var svc = CreateService();
+        var mk = new MasterKey { Name = "TestKey", Provider = "AWS", Value = "my-secret" };
+        svc.AddMasterKey(mk);
+
+        // Rotate the DEK so the key becomes DecryptionFailed on next load
+        svc.RotateEncryptionKey();
+
+        // Load with a WRONG key to simulate decryption failure
+        var wrongKey = RandomNumberGenerator.GetBytes(32);
+        var wrongEncryption = new EncryptionService(wrongKey);
+        var failedSvc = new KeyVaultService(
+            new JsonFileVaultStore(wrongEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath),
+            wrongEncryption);
+
+        var failedKey = failedSvc.GetMasterKey(mk.Id);
+        Assert.NotNull(failedKey);
+        Assert.True(failedKey!.DecryptionFailed);
+        Assert.Equal("", failedKey.Value);
+
+        // Simulate re-encrypt: user enters the original plaintext value
+        failedKey.Value = "my-secret";
+        failedSvc.UpdateMasterKey(failedKey);
+
+        // Reload and verify it round-trips with the wrong-key encryption (now the current DEK)
+        var reloadedSvc = new KeyVaultService(
+            new JsonFileVaultStore(wrongEncryption, NullLogger<JsonFileVaultStore>.Instance, _tempDir, _vaultPath),
+            wrongEncryption);
+        var reloadedKey = reloadedSvc.GetMasterKey(mk.Id);
+        Assert.NotNull(reloadedKey);
+        Assert.False(reloadedKey!.DecryptionFailed);
+        Assert.Equal("my-secret", reloadedKey.Value);
     }
 
     [Fact]

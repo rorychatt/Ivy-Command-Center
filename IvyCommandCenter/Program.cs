@@ -1,6 +1,7 @@
 using Ivy;
 using Microsoft.Extensions.DependencyInjection;
 using IvyCommandCenter.Auth;
+using IvyCommandCenter.CliCommands;
 using Microsoft.Extensions.Logging;
 using Ivy.CommandCenter.Services;
 
@@ -13,6 +14,7 @@ server.Services.AddSingleton<IVaultStore, JsonFileVaultStore>();
 server.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
 server.Services.AddSingleton<IUserService, UserService>();
 server.Services.AddSingleton<ScopedKeyService>();
+server.Services.AddSingleton<IUserCacheInvalidator>(sp => sp.GetRequiredService<ScopedKeyService>());
 server.Services.AddSingleton(new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate = false });
 server.Services.AddSingleton<KeyRotationCheckService>();
 server.UseAuth<CommandCenterAuthProvider>();
@@ -22,6 +24,13 @@ server.UseAppShell(new AppShellSettings().UseTabs(preventDuplicates: true));
 // Check key rotation policy and default credentials on startup (using real DI container, not a duplicate)
 server.UseWebApplication(app =>
 {
+    // Handle CLI commands before starting the server
+    if (UserCliHandler.TryHandle(args, app.Services))
+    {
+        Environment.Exit(Environment.ExitCode);
+        return;
+    }
+
     var rotationService = app.Services.GetRequiredService<KeyRotationCheckService>();
     rotationService.CheckAndRotate(
         app.Services.GetRequiredService<IEncryptionService>(),
@@ -30,7 +39,7 @@ server.UseWebApplication(app =>
 
     // Seed default admin password if the admin user has no password hash
     var vault = app.Services.GetRequiredService<IKeyVaultService>();
-    var userService = app.Services.GetRequiredService<UserService>();
+    var userService = app.Services.GetRequiredService<IUserService>();
     var admin = vault.GetUserByUsername("admin");
     if (admin is not null && string.IsNullOrEmpty(admin.PasswordHash))
     {
