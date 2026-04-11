@@ -18,7 +18,14 @@ public class DashboardApp : ViewBase
         var activeScoped = scopedKeys.Where(k => k.IsActive).ToList();
         var recentKeys = scopedKeys.OrderByDescending(k => k.CreatedAt).Take(5).ToList();
 
+        var isDefault = vault.IsUsingDefaultCredentials();
+
         return Layout.Vertical(
+            isDefault
+                ? Callout.Warning(
+                    "Default credentials detected. Create additional users or change the admin username in the Users tab before deploying to production.",
+                    "Security Warning")
+                : null,
             Text.H2("Command Center"),
             Layout.Horizontal(
                 new Card(

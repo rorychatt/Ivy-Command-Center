@@ -283,4 +283,29 @@ public class UserServiceTests : IDisposable
 
         Assert.Contains("not found", ex.Message);
     }
+
+    [Fact]
+    public void IsUsingDefaultCredentials_ReturnsTrueForSeededDefaults()
+    {
+        // Fresh vault has only seeded admin user
+        Assert.True(_vault.IsUsingDefaultCredentials());
+    }
+
+    [Fact]
+    public void IsUsingDefaultCredentials_ReturnsFalseAfterAddingUser()
+    {
+        _userService.CreateUser("newuser", "New User", null, ["Admin"]);
+
+        Assert.False(_vault.IsUsingDefaultCredentials());
+    }
+
+    [Fact]
+    public void IsUsingDefaultCredentials_ReturnsFalseAfterRenamingAdmin()
+    {
+        var admin = _vault.GetUsers().First(u => u.Username == "admin");
+        admin.Username = "superadmin";
+        _vault.UpdateUser(admin);
+
+        Assert.False(_vault.IsUsingDefaultCredentials());
+    }
 }

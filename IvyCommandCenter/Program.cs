@@ -22,4 +22,12 @@ KeyRotationCheckService.CheckAndRotate(
     sp.GetRequiredService<KeyVaultService>(),
     sp.GetRequiredService<KeyRotationPolicy>());
 
+var vault = sp.GetRequiredService<KeyVaultService>();
+if (vault.IsUsingDefaultCredentials())
+{
+    Console.ForegroundColor = ConsoleColor.Yellow;
+    Console.WriteLine("WARNING: Default admin credentials are still in use. Change them before deploying to production.");
+    Console.ResetColor();
+}
+
 await server.RunAsync();

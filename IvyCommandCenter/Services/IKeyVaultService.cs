@@ -25,6 +25,9 @@ public interface IKeyVaultService
     void RevokeScopedKey(string id);
     void DeleteScopedKey(string id);
 
+    // Credential detection
+    bool IsUsingDefaultCredentials();
+
     // Encryption
     void RotateEncryptionKey();
 
