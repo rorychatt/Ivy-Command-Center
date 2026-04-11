@@ -1,6 +1,6 @@
 using Ivy;
 using Ivy.Core;
-using IvyCommandCenter.Services;
+using Ivy.CommandCenter.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 

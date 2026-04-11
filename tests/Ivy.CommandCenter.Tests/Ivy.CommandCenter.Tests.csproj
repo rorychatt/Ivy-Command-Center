@@ -15,6 +15,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/Ivy.CommandCenter/Ivy.CommandCenter.csproj" />
     <ProjectReference Include="../../IvyCommandCenter/IvyCommandCenter.csproj" />
   </ItemGroup>
 </Project>

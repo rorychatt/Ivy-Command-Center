@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace IvyCommandCenter.Models;
+namespace Ivy.CommandCenter.Models;
 
 public enum ResourceKind
 {

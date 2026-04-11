@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace IvyCommandCenter.Services;
+namespace Ivy.CommandCenter.Services;
 
 public class KeyMetadata
 {

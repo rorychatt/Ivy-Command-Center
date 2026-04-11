@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging.Abstractions;
-using IvyCommandCenter.Models;
-using IvyCommandCenter.Services;
+using Ivy.CommandCenter.Models;
+using Ivy.CommandCenter.Services;
 using Microsoft.Extensions.Configuration;
 
 namespace Ivy.CommandCenter.Tests;

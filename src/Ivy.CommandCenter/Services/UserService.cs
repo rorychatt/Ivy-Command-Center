@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
 using Isopoh.Cryptography.Argon2;
-using IvyCommandCenter.Models;
+using Ivy.CommandCenter.Models;
 using Microsoft.Extensions.Configuration;
 
-namespace IvyCommandCenter.Services;
+namespace Ivy.CommandCenter.Services;
 
 public class UserService(IKeyVaultService vault, IConfiguration configuration) : IUserService
 {

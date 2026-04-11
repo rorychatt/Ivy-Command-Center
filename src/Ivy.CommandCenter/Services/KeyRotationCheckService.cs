@@ -1,4 +1,4 @@
-namespace IvyCommandCenter.Services;
+namespace Ivy.CommandCenter.Services;
 
 public static class KeyRotationCheckService
 {

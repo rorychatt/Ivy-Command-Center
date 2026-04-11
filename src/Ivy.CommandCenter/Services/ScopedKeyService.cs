@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
-using IvyCommandCenter.Models;
+using Ivy.CommandCenter.Models;
 
-namespace IvyCommandCenter.Services;
+namespace Ivy.CommandCenter.Services;
 
 public class ScopedKeyService(IKeyVaultService vault, IUserService userService)
 {

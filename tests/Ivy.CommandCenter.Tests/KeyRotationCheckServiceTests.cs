@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
-using IvyCommandCenter.Services;
+using Ivy.CommandCenter.Services;
 using Xunit;
 
 namespace Ivy.CommandCenter.Tests;

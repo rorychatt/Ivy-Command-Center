@@ -2,7 +2,7 @@ using Ivy;
 using Microsoft.Extensions.DependencyInjection;
 using IvyCommandCenter.Auth;
 using Microsoft.Extensions.Logging;
-using IvyCommandCenter.Services;
+using Ivy.CommandCenter.Services;
 
 var server = new Server();
 server.UseHotReload();

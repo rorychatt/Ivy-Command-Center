@@ -7,10 +7,10 @@
     <UserSecretsId>703fa5b6-023f-4086-9b19-17b2d61bb2c5</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="Ivy.CommandCenter.Tests" />
-  </ItemGroup>
-  <ItemGroup>
     <PackageReference Include="Isopoh.Cryptography.Argon2" Version="2.0.0" />
     <PackageReference Include="Ivy" Version="*" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../src/Ivy.CommandCenter/Ivy.CommandCenter.csproj" />
   </ItemGroup>
 </Project>

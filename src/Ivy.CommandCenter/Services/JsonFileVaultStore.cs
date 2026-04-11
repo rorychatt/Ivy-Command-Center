@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using IvyCommandCenter.Models;
+using Ivy.CommandCenter.Models;
 
-namespace IvyCommandCenter.Services;
+namespace Ivy.CommandCenter.Services;
 
 public class JsonFileVaultStore : IVaultStore
 {
