@@ -130,6 +130,38 @@ public class KeyVaultServiceWithMockStoreTests
     }
 
     [Fact]
+    public void NeedsSetup_ReturnsTrueWhenSetupNotCompleted()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+
+        Assert.True(svc.NeedsSetup());
+    }
+
+    [Fact]
+    public void NeedsSetup_ReturnsFalseAfterCompleteSetup()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+
+        svc.CompleteSetup();
+
+        Assert.False(svc.NeedsSetup());
+    }
+
+    [Fact]
+    public void CompleteSetup_CallsSave()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        var countBefore = store.SaveCount;
+
+        svc.CompleteSetup();
+
+        Assert.True(store.SaveCount > countBefore);
+    }
+
+    [Fact]
     public void GetUser_Returns_Defensive_Copy()
     {
         var store = new MockVaultStore();
