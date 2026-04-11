@@ -347,4 +347,30 @@ public class KeyVaultServiceWithMockStoreTests
 
         Assert.Throws<KeyNotFoundException>(() => svc.UpdateScopedKey(sk));
     }
+
+    [Fact]
+    public void GetScopedKeyByLabel_ExistingLabel_ReturnsKey()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+        var sk = new ScopedKey { MasterKeyId = "mk1", Label = "MyKey" };
+        svc.AddScopedKey(sk);
+
+        var result = svc.GetScopedKeyByLabel("mykey");
+
+        Assert.NotNull(result);
+        Assert.Equal("MyKey", result.Label);
+        Assert.Equal(sk.Id, result.Id);
+    }
+
+    [Fact]
+    public void GetScopedKeyByLabel_NonExistentLabel_ReturnsNull()
+    {
+        var store = new MockVaultStore();
+        var svc = CreateService(store);
+
+        var result = svc.GetScopedKeyByLabel("doesnotexist");
+
+        Assert.Null(result);
+    }
 }
