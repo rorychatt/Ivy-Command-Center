@@ -41,6 +41,15 @@ public class KeyVaultService : IKeyVaultService
         }
     }
 
+    public MasterKey? GetMasterKeyByName(string name)
+    {
+        lock (_lock)
+        {
+            var key = _data.MasterKeys.FirstOrDefault(k => k.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            return key is not null ? key with { } : null;
+        }
+    }
+
     public void AddMasterKey(MasterKey key)
     {
         lock (_lock)

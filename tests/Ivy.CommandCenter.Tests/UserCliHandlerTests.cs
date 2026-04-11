@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
 using IvyCommandCenter.CliCommands;
@@ -30,7 +31,7 @@ public class UserCliHandlerTests : IDisposable
             })
             .Build();
         var cacheInvalidator = new DeferredCacheInvalidator();
-        var userService = new UserService(vault, config, cacheInvalidator);
+        var userService = new UserService(vault, config, cacheInvalidator, Options.Create(new PasswordPolicyOptions()));
 
         var services = new ServiceCollection();
         services.AddSingleton<IKeyVaultService>(vault);
@@ -183,5 +184,34 @@ public class UserCliHandlerTests : IDisposable
         Assert.True(handled);
         Assert.NotEqual(0, Environment.ExitCode);
         Environment.ExitCode = 0;
+    }
+
+    [Fact]
+    public void Help_PrintsUsageSummary()
+    {
+        var originalOut = Console.Out;
+        using var sw = new StringWriter();
+        Console.SetOut(sw);
+
+        try
+        {
+            var args = new[] { "--help" };
+
+            var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+
+            Assert.True(handled);
+            Assert.Equal(0, Environment.ExitCode);
+
+            var output = sw.ToString();
+            Assert.Contains("--add-user", output);
+            Assert.Contains("--set-password", output);
+            Assert.Contains("--list-users", output);
+            Assert.Contains("--delete-user", output);
+            Assert.Contains("--help", output);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
     }
 }

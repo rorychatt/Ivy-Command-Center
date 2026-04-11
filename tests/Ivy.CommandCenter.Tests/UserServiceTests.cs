@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Ivy.CommandCenter.Models;
 using Ivy.CommandCenter.Services;
 using Microsoft.Extensions.Configuration;
@@ -27,7 +28,20 @@ public class UserServiceTests : IDisposable
             })
             .Build();
         var scopedKeyService = new ScopedKeyService(_vault, null!, config);
-        _userService = new UserService(_vault, config, scopedKeyService);
+        var policyOptions = Options.Create(new PasswordPolicyOptions());
+        _userService = new UserService(_vault, config, scopedKeyService, policyOptions);
+    }
+
+    private static UserService CreateServiceWithPolicy(KeyVaultService vault, PasswordPolicyOptions policy)
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            })
+            .Build();
+        var scopedKeyService = new ScopedKeyService(vault, null!, config);
+        return new UserService(vault, config, scopedKeyService, Options.Create(policy));
     }
 
     public void Dispose()
@@ -418,6 +432,14 @@ public class UserServiceTests : IDisposable
     }
 
     [Fact]
+    public void SetPassword_WithPreFetchedUser_SkipsVaultLookup()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+        _userService.SetPassword(user.Id, "password123", user);
+        Assert.True(_userService.VerifyPassword("testuser", "password123"));
+    }
+
+    [Fact]
     public void IsDefaultPassword_ReturnsTrueForAdminDefault()
     {
         var admin = _vault.GetUsers().First(u => u.Username == "admin");
@@ -456,5 +478,192 @@ public class UserServiceTests : IDisposable
         var stored = _vault.GetUser(user.Id)!;
         Assert.NotNull(stored.PasswordHash);
         Assert.StartsWith("$argon2", stored.PasswordHash);
+    }
+
+    [Fact]
+    public void SetPassword_TooShort_Throws()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.SetPassword(user.Id, "short"));
+
+        Assert.Contains("at least 8 characters", ex.Message);
+    }
+
+    [Fact]
+    public void SetPassword_DisallowedPassword_Throws()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.SetPassword(user.Id, "admin"));
+
+        Assert.Contains("not allowed", ex.Message);
+    }
+
+    [Fact]
+    public void SetPassword_MeetsDefaultPolicy_Succeeds()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        _userService.SetPassword(user.Id, "validpass");
+
+        var stored = _vault.GetUser(user.Id)!;
+        Assert.NotNull(stored.PasswordHash);
+        Assert.StartsWith("$argon2", stored.PasswordHash);
+    }
+
+    [Fact]
+    public void ValidatePassword_RequireUppercase_RejectsAllLower()
+    {
+        var policy = new PasswordPolicyOptions { RequireUppercase = true };
+        var service = CreateServiceWithPolicy(_vault, policy);
+
+        var result = service.ValidatePassword("alllowercase");
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.Contains("uppercase"));
+    }
+
+    [Fact]
+    public void ValidatePassword_RequireDigit_RejectsNoDigit()
+    {
+        var policy = new PasswordPolicyOptions { RequireDigit = true };
+        var service = CreateServiceWithPolicy(_vault, policy);
+
+        var result = service.ValidatePassword("nodigitshere");
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.Contains("digit"));
+    }
+
+    [Fact]
+    public void ValidatePassword_RequireSpecialChar_RejectsNoSpecial()
+    {
+        var policy = new PasswordPolicyOptions { RequireSpecialChar = true };
+        var service = CreateServiceWithPolicy(_vault, policy);
+
+        var result = service.ValidatePassword("NoSpecial123");
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.Contains("special character"));
+    }
+
+    [Fact]
+    public void ValidatePassword_MultipleFailures_ReturnsAllErrors()
+    {
+        var policy = new PasswordPolicyOptions
+        {
+            MinLength = 12,
+            RequireUppercase = true,
+            RequireDigit = true,
+            RequireSpecialChar = true,
+        };
+        var service = CreateServiceWithPolicy(_vault, policy);
+
+        var result = service.ValidatePassword("short");
+
+        Assert.False(result.IsValid);
+        Assert.True(result.Errors.Count >= 3);
+    }
+
+    [Fact]
+    public void SetPassword_BypassPolicy_AllowsAdminSeed()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        _userService.SetPassword(user.Id, "admin", bypassPolicy: true);
+
+        var stored = _vault.GetUser(user.Id)!;
+        Assert.NotNull(stored.PasswordHash);
+        Assert.StartsWith("$argon2", stored.PasswordHash);
+    }
+
+    [Fact]
+    public void CreateUser_WithPassword_ValidatesPolicy()
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.CreateUser("testuser", null, null, ["Admin"], "short"));
+
+        Assert.Contains("at least 8 characters", ex.Message);
+    }
+
+    [Fact]
+    public void ChangeOwnPassword_CorrectCurrentPassword_UpdatesHash()
+    {
+        _userService.CreateUser("testuser", "Test", null, ["Admin"], "oldpass");
+
+        _userService.ChangeOwnPassword("testuser", "oldpass", "newpass");
+
+        Assert.True(_userService.VerifyPassword("testuser", "newpass"));
+        Assert.False(_userService.VerifyPassword("testuser", "oldpass"));
+    }
+
+    [Fact]
+    public void ChangeOwnPassword_WrongCurrentPassword_ThrowsArgumentException()
+    {
+        _userService.CreateUser("testuser", "Test", null, ["Admin"], "oldpass");
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.ChangeOwnPassword("testuser", "wrongpass", "newpass"));
+
+        Assert.Contains("incorrect", ex.Message);
+    }
+
+    [Fact]
+    public void ChangeOwnPassword_NonExistentUser_ThrowsArgumentException()
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            _userService.ChangeOwnPassword("nonexistent", "any", "any"));
+
+        Assert.Contains("incorrect", ex.Message);
+    }
+
+    [Fact]
+    public void AssignRole_InvalidatesUserCache()
+    {
+        var tracker = new TrackingCacheInvalidator();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            })
+            .Build();
+        var svc = new UserService(_vault, config, tracker);
+
+        _vault.AddRole(new Role { Name = "Reader", Description = "Read-only access" });
+        var user = svc.CreateUser("cachetest1", null, null, ["Admin"]);
+
+        svc.AssignRole(user.Id, "Reader");
+
+        Assert.Contains(user.Id, tracker.InvalidatedUserIds);
+    }
+
+    [Fact]
+    public void RemoveRole_InvalidatesUserCache()
+    {
+        var tracker = new TrackingCacheInvalidator();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            })
+            .Build();
+        var svc = new UserService(_vault, config, tracker);
+
+        _vault.AddRole(new Role { Name = "Reader" });
+        var user = svc.CreateUser("cachetest2", null, null, ["Admin", "Reader"]);
+
+        svc.RemoveRole(user.Id, "Reader");
+
+        Assert.Contains(user.Id, tracker.InvalidatedUserIds);
+    }
+
+    private class TrackingCacheInvalidator : IUserCacheInvalidator
+    {
+        public List<string?> InvalidatedUserIds { get; } = [];
+
+        public void InvalidateUserCache(string? userId = null) => InvalidatedUserIds.Add(userId);
     }
 }

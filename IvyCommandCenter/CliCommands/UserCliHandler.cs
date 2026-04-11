@@ -14,12 +14,34 @@ public static class UserCliHandler
 
         return command switch
         {
+            "--help" => HandleHelp(),
             "--add-user" => HandleAddUser(args, services),
             "--set-password" => HandleSetPassword(args, services),
             "--list-users" => HandleListUsers(services),
             "--delete-user" => HandleDeleteUser(args, services),
             _ => false,
         };
+    }
+
+    private static bool HandleHelp()
+    {
+        Console.WriteLine("Usage: IvyCommandCenter [command] [options]");
+        Console.WriteLine();
+        Console.WriteLine("Commands:");
+        Console.WriteLine("  --add-user <username> [--password <password>] [--role <role>]");
+        Console.WriteLine("      Create a new user (default role: Admin)");
+        Console.WriteLine("  --set-password <username> <password>");
+        Console.WriteLine("      Update a user's password");
+        Console.WriteLine("  --list-users");
+        Console.WriteLine("      Display all users with their roles and status");
+        Console.WriteLine("  --delete-user <username>");
+        Console.WriteLine("      Delete a user (cannot delete the last admin)");
+        Console.WriteLine("  --help");
+        Console.WriteLine("      Show this help message");
+        Console.WriteLine();
+        Console.WriteLine("If no command is given, the server starts normally.");
+        Environment.ExitCode = 0;
+        return true;
     }
 
     private static bool HandleAddUser(string[] args, IServiceProvider services)
@@ -99,7 +121,7 @@ public static class UserCliHandler
 
         try
         {
-            userService.SetPassword(user.Id, password);
+            userService.SetPassword(user.Id, password, user);
             Console.WriteLine($"Password updated for user '{username}'");
             Environment.ExitCode = 0;
         }
