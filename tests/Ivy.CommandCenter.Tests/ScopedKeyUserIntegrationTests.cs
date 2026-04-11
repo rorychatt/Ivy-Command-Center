@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using IvyCommandCenter.Models;
 using IvyCommandCenter.Services;
+using Microsoft.Extensions.Configuration;
 
 namespace Ivy.CommandCenter.Tests;
 
@@ -20,7 +21,13 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         var vaultPath = Path.Combine(_tempDir, "vault.json");
         var store = new JsonFileVaultStore(encryption, _tempDir, vaultPath);
         _vault = new KeyVaultService(store, encryption);
-        _userService = new UserService(_vault);
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            })
+            .Build();
+        _userService = new UserService(_vault, config);
         _scopedKeyService = new ScopedKeyService(_vault, _userService);
 
         // Create a master key and resource for testing

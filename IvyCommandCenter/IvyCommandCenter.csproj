@@ -10,6 +10,7 @@
     <InternalsVisibleTo Include="Ivy.CommandCenter.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Isopoh.Cryptography.Argon2" Version="2.0.0" />
     <PackageReference Include="Ivy" Version="*" />
   </ItemGroup>
 </Project>
