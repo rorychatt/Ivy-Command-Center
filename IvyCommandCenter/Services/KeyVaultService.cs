@@ -3,7 +3,7 @@ using IvyCommandCenter.Models;
 
 namespace IvyCommandCenter.Services;
 
-public class KeyVaultService
+public class KeyVaultService : IKeyVaultService
 {
     private readonly IVaultStore _store;
     private readonly EncryptionService _encryption;
