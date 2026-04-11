@@ -179,10 +179,11 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var key = _data.ScopedKeys.FirstOrDefault(s => s.Id == id);
-            if (key is not null)
+            var index = _data.ScopedKeys.FindIndex(s => s.Id == id);
+            if (index >= 0)
             {
-                key.IsRevoked = true;
+                var key = _data.ScopedKeys[index];
+                _data.ScopedKeys[index] = key with { IsRevoked = true };
                 Save();
             }
         }
@@ -202,6 +203,20 @@ public class KeyVaultService : IKeyVaultService
         return _data.Users.Count == 1
             && _data.Users[0].Username == "admin"
             && _data.Users[0].DisplayName == "Administrator";
+    }
+
+    public bool NeedsSetup()
+    {
+        lock (_lock) { return !_data.SetupCompleted; }
+    }
+
+    public void CompleteSetup()
+    {
+        lock (_lock)
+        {
+            _data.SetupCompleted = true;
+            Save();
+        }
     }
 
     public void RotateEncryptionKey()
@@ -275,6 +290,11 @@ public class KeyVaultService : IKeyVaultService
             var user = _data.Users.FirstOrDefault(u => u.Id == id);
             return user is not null ? user with { RoleNames = [.. user.RoleNames] } : null;
         }
+    }
+
+    public User? GetUserByUsername(string username)
+    {
+        lock (_lock) { return _data.Users.FirstOrDefault(u => u.Username.Equals(username, StringComparison.OrdinalIgnoreCase)); }
     }
 
     public void AddUser(User user)
