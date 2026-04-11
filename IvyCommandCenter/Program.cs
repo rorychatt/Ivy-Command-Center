@@ -13,7 +13,8 @@ server.Services.Configure<PasswordPolicyOptions>(
     server.Configuration.GetSection("PasswordPolicy"));
 server.Services.AddSingleton<EncryptionService>();
 server.Services.AddSingleton<IEncryptionService>(sp => sp.GetRequiredService<EncryptionService>());
-server.Services.AddSingleton<IVaultStore, JsonFileVaultStore>();
+server.Services.AddSingleton<JsonFileVaultStore>();
+server.Services.AddSingleton<IVaultStore>(sp => sp.GetRequiredService<JsonFileVaultStore>());
 server.Services.AddSingleton<KeyVaultService>();
 server.Services.AddSingleton<IKeyVaultService>(sp => sp.GetRequiredService<KeyVaultService>());
 server.Services.AddSingleton<UserService>();
