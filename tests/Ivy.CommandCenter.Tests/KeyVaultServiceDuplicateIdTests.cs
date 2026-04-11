@@ -124,6 +124,18 @@ public class KeyVaultServiceDuplicateIdTests
     }
 
     [Fact]
+    public void GetUserByUsername_CaseInsensitive_FindsUser()
+    {
+        var store = new MockVaultStore();
+        var svc = new KeyVaultService(store, DummyEncryption);
+        svc.AddUser(new User { Id = "u1", Username = "TestUser" });
+
+        Assert.NotNull(svc.GetUserByUsername("testuser"));
+        Assert.NotNull(svc.GetUserByUsername("TESTUSER"));
+        Assert.NotNull(svc.GetUserByUsername("TestUser"));
+    }
+
+    [Fact]
     public void AddMasterKey_UniqueId_Succeeds()
     {
         var store = new MockVaultStore();

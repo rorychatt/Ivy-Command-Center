@@ -6,8 +6,10 @@ namespace Ivy.CommandCenter.Services;
 public class ScopedKeyService(IKeyVaultService vault, IUserService userService) : IUserCacheInvalidator
 {
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(60);
     private readonly ConcurrentDictionary<string, (bool isActive, DateTime cachedAt)> _userActiveCache = new();
     private readonly ConcurrentDictionary<string, (ScopedKey key, DateTime cachedAt)> _scopedKeyCache = new();
+    private DateTime _lastSweep = DateTime.UtcNow;
 
     public ScopedKey CreateScopedKey(string masterKeyId, string label, List<Permission> permissions, DateTime? expiresAt, string? createdByUserId = null)
     {
@@ -97,8 +99,31 @@ public class ScopedKeyService(IKeyVaultService vault, IUserService userService) 
             _scopedKeyCache.Clear();
     }
 
+    private void SweepExpiredEntries()
+    {
+        var now = DateTime.UtcNow;
+        if (now - _lastSweep < SweepInterval)
+            return;
+
+        _lastSweep = now;
+
+        foreach (var kvp in _scopedKeyCache)
+        {
+            if (now - kvp.Value.cachedAt >= CacheTtl)
+                _scopedKeyCache.TryRemove(kvp.Key, out _);
+        }
+
+        foreach (var kvp in _userActiveCache)
+        {
+            if (now - kvp.Value.cachedAt >= CacheTtl)
+                _userActiveCache.TryRemove(kvp.Key, out _);
+        }
+    }
+
     private ScopedKey? GetCachedScopedKey(string token)
     {
+        SweepExpiredEntries();
+
         if (_scopedKeyCache.TryGetValue(token, out var cached)
             && DateTime.UtcNow - cached.cachedAt < CacheTtl)
         {
@@ -115,6 +140,8 @@ public class ScopedKeyService(IKeyVaultService vault, IUserService userService) 
 
     private bool IsCreatorActive(string userId)
     {
+        SweepExpiredEntries();
+
         if (_userActiveCache.TryGetValue(userId, out var cached)
             && DateTime.UtcNow - cached.cachedAt < CacheTtl)
         {

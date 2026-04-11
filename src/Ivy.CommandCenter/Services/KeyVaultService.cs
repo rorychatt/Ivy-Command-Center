@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Ivy.CommandCenter.Models;
 
@@ -8,13 +9,15 @@ public class KeyVaultService : IKeyVaultService
 {
     private readonly IVaultStore _store;
     private readonly IEncryptionService _encryption;
+    private readonly ILogger<KeyVaultService>? _logger;
     private VaultData _data;
     private readonly object _lock = new();
 
-    public KeyVaultService(IVaultStore store, IEncryptionService encryption)
+    public KeyVaultService(IVaultStore store, IEncryptionService encryption, ILogger<KeyVaultService>? logger = null)
     {
         _store = store;
         _encryption = encryption;
+        _logger = logger;
         _data = _store.Load();
         SeedDefaults();
     }
@@ -31,7 +34,11 @@ public class KeyVaultService : IKeyVaultService
 
     public MasterKey? GetMasterKey(string id)
     {
-        lock (_lock) { return _data.MasterKeys.FirstOrDefault(k => k.Id == id); }
+        lock (_lock)
+        {
+            var key = _data.MasterKeys.FirstOrDefault(k => k.Id == id);
+            return key is not null ? key with { } : null;
+        }
     }
 
     public void AddMasterKey(MasterKey key)
@@ -81,7 +88,11 @@ public class KeyVaultService : IKeyVaultService
 
     public Resource? GetResource(string id)
     {
-        lock (_lock) { return _data.Resources.FirstOrDefault(r => r.Id == id); }
+        lock (_lock)
+        {
+            var res = _data.Resources.FirstOrDefault(r => r.Id == id);
+            return res is not null ? res with { } : null;
+        }
     }
 
     public void AddResource(Resource resource)
@@ -133,7 +144,11 @@ public class KeyVaultService : IKeyVaultService
 
     public ScopedKey? GetScopedKey(string id)
     {
-        lock (_lock) { return _data.ScopedKeys.FirstOrDefault(s => s.Id == id); }
+        lock (_lock)
+        {
+            var key = _data.ScopedKeys.FirstOrDefault(s => s.Id == id);
+            return key is not null ? key with { Permissions = key.Permissions.Select(p => p with { }).ToList() } : null;
+        }
     }
 
     public void AddScopedKey(ScopedKey scopedKey)
@@ -255,7 +270,16 @@ public class KeyVaultService : IKeyVaultService
 
     public User? GetUser(string id)
     {
-        lock (_lock) { return _data.Users.FirstOrDefault(u => u.Id == id); }
+        lock (_lock)
+        {
+            var user = _data.Users.FirstOrDefault(u => u.Id == id);
+            return user is not null ? user with { RoleNames = [.. user.RoleNames] } : null;
+        }
+    }
+
+    public User? GetUserByUsername(string username)
+    {
+        lock (_lock) { return _data.Users.FirstOrDefault(u => u.Username.Equals(username, StringComparison.OrdinalIgnoreCase)); }
     }
 
     public void AddUser(User user)
@@ -302,12 +326,20 @@ public class KeyVaultService : IKeyVaultService
 
     public Role? GetRole(string id)
     {
-        lock (_lock) { return _data.Roles.FirstOrDefault(r => r.Id == id); }
+        lock (_lock)
+        {
+            var role = _data.Roles.FirstOrDefault(r => r.Id == id);
+            return role is not null ? role with { Permissions = role.Permissions.Select(p => p with { }).ToList() } : null;
+        }
     }
 
     public Role? GetRoleByName(string name)
     {
-        lock (_lock) { return _data.Roles.FirstOrDefault(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase)); }
+        lock (_lock)
+        {
+            var role = _data.Roles.FirstOrDefault(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            return role is not null ? role with { Permissions = role.Permissions.Select(p => p with { }).ToList() } : null;
+        }
     }
 
     public void AddRole(Role role)
@@ -365,7 +397,10 @@ public class KeyVaultService : IKeyVaultService
                 IsBuiltIn = true
             });
         }
-        catch (InvalidOperationException) { }
+        catch (InvalidOperationException)
+        {
+            _logger?.LogDebug("Default role 'Admin' already exists, skipping seed");
+        }
 
         try
         {
@@ -376,6 +411,9 @@ public class KeyVaultService : IKeyVaultService
                 RoleNames = ["Admin"]
             });
         }
-        catch (InvalidOperationException) { }
+        catch (InvalidOperationException)
+        {
+            _logger?.LogDebug("Default user 'admin' already exists, skipping seed");
+        }
     }
 }

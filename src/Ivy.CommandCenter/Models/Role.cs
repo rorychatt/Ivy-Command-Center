@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace Ivy.CommandCenter.Models;
 
-public class Role
+public record Role
 {
     public string Id { get; set; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLower();
     [Required] public string Name { get; set; } = "";
@@ -12,7 +12,7 @@ public class Role
     public bool IsBuiltIn { get; set; }
 }
 
-public class RolePermission
+public record RolePermission
 {
     [Required] public string ResourceId { get; set; } = "";
     public AllowedActions Actions { get; set; } = AllowedActions.Read;
