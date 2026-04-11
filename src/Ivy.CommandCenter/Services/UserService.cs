@@ -38,9 +38,9 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration, I
         return user;
     }
 
-    public void SetPassword(string userId, string password)
+    public void SetPassword(string userId, string password, User? user = null)
     {
-        var user = vault.GetUser(userId)
+        user ??= vault.GetUser(userId)
             ?? throw new ArgumentException($"User '{userId}' not found.");
 
         user.PasswordHash = HashPassword(password);

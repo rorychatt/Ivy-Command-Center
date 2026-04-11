@@ -418,6 +418,14 @@ public class UserServiceTests : IDisposable
     }
 
     [Fact]
+    public void SetPassword_WithPreFetchedUser_SkipsVaultLookup()
+    {
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+        _userService.SetPassword(user.Id, "password123", user);
+        Assert.True(_userService.VerifyPassword("testuser", "password123"));
+    }
+
+    [Fact]
     public void IsDefaultPassword_ReturnsTrueForAdminDefault()
     {
         var admin = _vault.GetUsers().First(u => u.Username == "admin");
