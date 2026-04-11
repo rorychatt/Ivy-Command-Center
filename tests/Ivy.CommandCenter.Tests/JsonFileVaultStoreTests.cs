@@ -106,4 +106,51 @@ public class JsonFileVaultStoreTests : IDisposable
 
         Assert.True(File.Exists(nestedPath));
     }
+
+    [Fact]
+    public void Save_IsConcurrencySafe()
+    {
+        var store = CreateStore();
+        var exceptions = new List<Exception>();
+        var threads = new Thread[10];
+
+        for (var i = 0; i < threads.Length; i++)
+        {
+            var index = i;
+            threads[i] = new Thread(() =>
+            {
+                try
+                {
+                    var data = new VaultData();
+                    data.MasterKeys.Add(new MasterKey
+                    {
+                        Name = $"Key-{index}",
+                        Provider = "Test",
+                        Value = $"secret-{index}"
+                    });
+                    store.Save(data);
+                }
+                catch (Exception ex)
+                {
+                    lock (exceptions)
+                    {
+                        exceptions.Add(ex);
+                    }
+                }
+            });
+        }
+
+        foreach (var t in threads)
+            t.Start();
+        foreach (var t in threads)
+            t.Join();
+
+        Assert.Empty(exceptions);
+        Assert.True(File.Exists(_vaultPath));
+
+        var json = File.ReadAllText(_vaultPath);
+        var result = JsonSerializer.Deserialize<VaultData>(json);
+        Assert.NotNull(result);
+        Assert.Single(result!.MasterKeys);
+    }
 }
