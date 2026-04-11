@@ -9,7 +9,7 @@ public interface IUserService
     void RemoveRole(string userId, string roleName);
     Dictionary<string, AllowedActions> GetEffectivePermissions(string userId);
     bool CheckAccess(string userId, string resourceId, AllowedActions action);
-    void DeactivateUser(string userId);
-    void ReactivateUser(string userId);
+    void DeactivateUser(string userId, User? user = null);
+    void ReactivateUser(string userId, User? user = null);
     void DeleteUser(string userId);
 }

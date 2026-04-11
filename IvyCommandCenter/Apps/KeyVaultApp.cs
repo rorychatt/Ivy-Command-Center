@@ -144,6 +144,10 @@ public class KeyVaultApp : ViewBase
                             vault.UpdateMasterKey(existing);
                             client.Toast($"Key '{model.Name}' updated.", "Key Vault");
                         }
+                        else
+                        {
+                            client.Toast("Key not found — it may have been deleted.", "Key Vault");
+                        }
                         showEdit.Set(false);
                         editKeyId.Set(null);
                         editForm.Set(new MasterKeyForm());
