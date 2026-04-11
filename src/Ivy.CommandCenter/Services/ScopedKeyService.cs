@@ -3,7 +3,7 @@ using Ivy.CommandCenter.Models;
 
 namespace Ivy.CommandCenter.Services;
 
-public class ScopedKeyService(IKeyVaultService vault, IUserService userService)
+public class ScopedKeyService(IKeyVaultService vault, IUserService userService) : IUserCacheInvalidator
 {
     private static readonly TimeSpan UserCacheTtl = TimeSpan.FromSeconds(30);
     private readonly ConcurrentDictionary<string, (bool isActive, DateTime cachedAt)> _userActiveCache = new();
