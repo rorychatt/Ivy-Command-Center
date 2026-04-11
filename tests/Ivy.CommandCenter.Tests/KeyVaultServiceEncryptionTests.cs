@@ -126,6 +126,30 @@ public class KeyVaultServiceEncryptionTests : IDisposable
     }
 
     [Fact]
+    public void ScopedKey_MaskedToken_LongerThan4Chars_ShowsFirst4WithAsterisks()
+    {
+        var sk = new ScopedKey { Token = "icc_abc123xyz" };
+        Assert.Equal("icc_*********", sk.MaskedToken);
+    }
+
+    [Fact]
+    public void ScopedKey_MaskedToken_4OrFewerChars_ShowsAllAsterisks()
+    {
+        var sk = new ScopedKey { Token = "abcd" };
+        Assert.Equal("****", sk.MaskedToken);
+
+        var sk2 = new ScopedKey { Token = "ab" };
+        Assert.Equal("**", sk2.MaskedToken);
+    }
+
+    [Fact]
+    public void ScopedKey_MaskedToken_EmptyToken_ReturnsEmptyString()
+    {
+        var sk = new ScopedKey { Token = "" };
+        Assert.Equal("", sk.MaskedToken);
+    }
+
+    [Fact]
     public void RotateEncryptionKey_BackupKeyFile_Created()
     {
         // Create a key file in the temp dir to simulate disk-based rotation
