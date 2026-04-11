@@ -53,9 +53,9 @@ public class UserCliHandlerTests : IDisposable
     {
         var args = new[] { "--add-user", "testuser", "--password", "pass1234", "--role", "Admin" };
 
-        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+        var result = UserCliHandler.TryHandle(args, _serviceProvider);
 
-        Assert.True(handled);
+        Assert.Equal(0, result);
         var user = _vault.GetUsers().FirstOrDefault(u => u.Username == "testuser");
         Assert.NotNull(user);
         Assert.Contains("Admin", user.RoleNames);
@@ -69,9 +69,9 @@ public class UserCliHandlerTests : IDisposable
 
         var args = new[] { "--set-password", "testuser", "newpass1" };
 
-        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+        var result = UserCliHandler.TryHandle(args, _serviceProvider);
 
-        Assert.True(handled);
+        Assert.Equal(0, result);
         Assert.True(_userService.VerifyPassword("testuser", "newpass1"));
         Assert.False(_userService.VerifyPassword("testuser", "oldpass1"));
     }
@@ -82,12 +82,10 @@ public class UserCliHandlerTests : IDisposable
         // "admin" is seeded by default
         var args = new[] { "--add-user", "admin", "--password", "pass1234", "--role", "Admin" };
 
-        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+        var result = UserCliHandler.TryHandle(args, _serviceProvider);
 
-        Assert.True(handled);
-        Assert.NotEqual(0, Environment.ExitCode);
-        // Reset for other tests
-        Environment.ExitCode = 0;
+        Assert.NotNull(result);
+        Assert.NotEqual(0, result.Value);
     }
 
     [Fact]
@@ -95,12 +93,10 @@ public class UserCliHandlerTests : IDisposable
     {
         var args = new[] { "--set-password", "nonexistent", "newpass1" };
 
-        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+        var result = UserCliHandler.TryHandle(args, _serviceProvider);
 
-        Assert.True(handled);
-        Assert.NotEqual(0, Environment.ExitCode);
-        // Reset for other tests
-        Environment.ExitCode = 0;
+        Assert.NotNull(result);
+        Assert.NotEqual(0, result.Value);
     }
 
     [Fact]
@@ -108,9 +104,9 @@ public class UserCliHandlerTests : IDisposable
     {
         var args = Array.Empty<string>();
 
-        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+        var result = UserCliHandler.TryHandle(args, _serviceProvider);
 
-        Assert.False(handled);
+        Assert.Null(result);
     }
 
     [Fact]
@@ -121,10 +117,9 @@ public class UserCliHandlerTests : IDisposable
 
         var args = new[] { "--list-users" };
 
-        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+        var result = UserCliHandler.TryHandle(args, _serviceProvider);
 
-        Assert.True(handled);
-        Assert.Equal(0, Environment.ExitCode);
+        Assert.Equal(0, result);
     }
 
     [Fact]
@@ -135,10 +130,9 @@ public class UserCliHandlerTests : IDisposable
 
         var args = new[] { "--delete-user", "toremove" };
 
-        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+        var result = UserCliHandler.TryHandle(args, _serviceProvider);
 
-        Assert.True(handled);
-        Assert.Equal(0, Environment.ExitCode);
+        Assert.Equal(0, result);
         Assert.Null(_vault.GetUsers().FirstOrDefault(u => u.Username == "toremove"));
     }
 
@@ -147,11 +141,10 @@ public class UserCliHandlerTests : IDisposable
     {
         var args = new[] { "--delete-user", "nonexistent" };
 
-        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+        var result = UserCliHandler.TryHandle(args, _serviceProvider);
 
-        Assert.True(handled);
-        Assert.NotEqual(0, Environment.ExitCode);
-        Environment.ExitCode = 0;
+        Assert.NotNull(result);
+        Assert.NotEqual(0, result.Value);
     }
 
     [Fact]
@@ -164,14 +157,13 @@ public class UserCliHandlerTests : IDisposable
 
         var args = new[] { "--delete-user", "admin" };
 
-        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+        var result = UserCliHandler.TryHandle(args, _serviceProvider);
 
-        Assert.True(handled);
-        Assert.NotEqual(0, Environment.ExitCode);
+        Assert.NotNull(result);
+        Assert.NotEqual(0, result.Value);
         // User should still exist
         Assert.NotNull(_vault.GetUsers().FirstOrDefault(u =>
             u.Username.Equals("admin", StringComparison.OrdinalIgnoreCase)));
-        Environment.ExitCode = 0;
     }
 
     [Fact]
@@ -179,11 +171,10 @@ public class UserCliHandlerTests : IDisposable
     {
         var args = new[] { "--delete-user" };
 
-        var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+        var result = UserCliHandler.TryHandle(args, _serviceProvider);
 
-        Assert.True(handled);
-        Assert.NotEqual(0, Environment.ExitCode);
-        Environment.ExitCode = 0;
+        Assert.NotNull(result);
+        Assert.NotEqual(0, result.Value);
     }
 
     [Fact]
@@ -197,10 +188,9 @@ public class UserCliHandlerTests : IDisposable
         {
             var args = new[] { "--help" };
 
-            var handled = UserCliHandler.TryHandle(args, _serviceProvider);
+            var result = UserCliHandler.TryHandle(args, _serviceProvider);
 
-            Assert.True(handled);
-            Assert.Equal(0, Environment.ExitCode);
+            Assert.Equal(0, result);
 
             var output = sw.ToString();
             Assert.Contains("--add-user", output);
