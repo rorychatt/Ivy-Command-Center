@@ -13,6 +13,8 @@ public class KeyVaultService : IKeyVaultService
     private VaultData _data;
     private readonly object _lock = new();
     private Dictionary<string, int> _scopedKeyIdIndex = new();
+    private Dictionary<string, int> _masterKeyIdIndex = new();
+    private Dictionary<string, int> _resourceIdIndex = new();
 
     public KeyVaultService(IVaultStore store, IEncryptionService encryption, ILogger<KeyVaultService>? logger = null)
     {
@@ -20,8 +22,12 @@ public class KeyVaultService : IKeyVaultService
         _encryption = encryption;
         _logger = logger;
         _data = _store.Load();
+        RebuildMasterKeyIdIndex();
+        RebuildResourceIdIndex();
         RebuildScopedKeyIdIndex();
         SeedDefaults();
+        RebuildMasterKeyIdIndex();
+        RebuildResourceIdIndex();
     }
 
     internal KeyVaultService(IEncryptionService encryption, string vaultDir, string vaultPath, ILogger<KeyVaultService>? logger = null)
@@ -38,8 +44,9 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var key = _data.MasterKeys.FirstOrDefault(k => k.Id == id);
-            return key is not null ? key with { } : null;
+            if (!_masterKeyIdIndex.TryGetValue(id, out var idx))
+                return null;
+            return _data.MasterKeys[idx] with { };
         }
     }
 
@@ -56,9 +63,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            if (_data.MasterKeys.Any(k => k.Id == key.Id))
+            if (_masterKeyIdIndex.ContainsKey(key.Id))
                 throw new InvalidOperationException($"A master key with ID '{key.Id}' already exists.");
             _data.MasterKeys.Add(key);
+            _masterKeyIdIndex[key.Id] = _data.MasterKeys.Count - 1;
             Save();
         }
     }
@@ -67,12 +75,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var index = _data.MasterKeys.FindIndex(k => k.Id == key.Id);
-            if (index >= 0)
-            {
-                _data.MasterKeys[index] = key;
-                Save();
-            }
+            if (!_masterKeyIdIndex.TryGetValue(key.Id, out var idx))
+                return;
+            _data.MasterKeys[idx] = key;
+            Save();
         }
     }
 
@@ -80,8 +86,13 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            _data.MasterKeys.RemoveAll(k => k.Id == id);
+            if (_masterKeyIdIndex.TryGetValue(id, out var idx))
+            {
+                _data.MasterKeys.RemoveAt(idx);
+                RebuildMasterKeyIdIndex();
+            }
             _data.Resources.RemoveAll(r => r.MasterKeyId == id);
+            RebuildResourceIdIndex();
             _data.ScopedKeys.RemoveAll(s => s.MasterKeyId == id);
             RebuildScopedKeyIdIndex();
             Save();
@@ -102,8 +113,9 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var res = _data.Resources.FirstOrDefault(r => r.Id == id);
-            return res is not null ? res with { } : null;
+            if (!_resourceIdIndex.TryGetValue(id, out var idx))
+                return null;
+            return _data.Resources[idx] with { };
         }
     }
 
@@ -111,9 +123,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            if (_data.Resources.Any(r => r.Id == resource.Id))
+            if (_resourceIdIndex.ContainsKey(resource.Id))
                 throw new InvalidOperationException($"A resource with ID '{resource.Id}' already exists.");
             _data.Resources.Add(resource);
+            _resourceIdIndex[resource.Id] = _data.Resources.Count - 1;
             Save();
         }
     }
@@ -122,12 +135,10 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            var index = _data.Resources.FindIndex(r => r.Id == resource.Id);
-            if (index >= 0)
-            {
-                _data.Resources[index] = resource;
-                Save();
-            }
+            if (!_resourceIdIndex.TryGetValue(resource.Id, out var idx))
+                return;
+            _data.Resources[idx] = resource;
+            Save();
         }
     }
 
@@ -135,7 +146,11 @@ public class KeyVaultService : IKeyVaultService
     {
         lock (_lock)
         {
-            _data.Resources.RemoveAll(r => r.Id == id);
+            if (_resourceIdIndex.TryGetValue(id, out var idx))
+            {
+                _data.Resources.RemoveAt(idx);
+                RebuildResourceIdIndex();
+            }
             foreach (var sk in _data.ScopedKeys)
             {
                 sk.Permissions.RemoveAll(p => p.ResourceId == id);
@@ -314,6 +329,20 @@ public class KeyVaultService : IKeyVaultService
         _scopedKeyIdIndex.Clear();
         for (var i = 0; i < _data.ScopedKeys.Count; i++)
             _scopedKeyIdIndex[_data.ScopedKeys[i].Id] = i;
+    }
+
+    private void RebuildMasterKeyIdIndex()
+    {
+        _masterKeyIdIndex.Clear();
+        for (var i = 0; i < _data.MasterKeys.Count; i++)
+            _masterKeyIdIndex[_data.MasterKeys[i].Id] = i;
+    }
+
+    private void RebuildResourceIdIndex()
+    {
+        _resourceIdIndex.Clear();
+        for (var i = 0; i < _data.Resources.Count; i++)
+            _resourceIdIndex[_data.Resources[i].Id] = i;
     }
 
     private void Save()
