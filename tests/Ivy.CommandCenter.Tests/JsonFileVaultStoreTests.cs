@@ -108,6 +108,28 @@ public class JsonFileVaultStoreTests : IDisposable
     }
 
     [Fact]
+    public void VaultData_SetupCompleted_DefaultsFalse()
+    {
+        var store = CreateStore();
+        var data = store.Load();
+
+        Assert.False(data.SetupCompleted);
+    }
+
+    [Fact]
+    public void CompleteSetup_PersistsAcrossReload()
+    {
+        var store = CreateStore();
+        var data = new VaultData { SetupCompleted = true };
+        store.Save(data);
+
+        var store2 = CreateStore();
+        var loaded = store2.Load();
+
+        Assert.True(loaded.SetupCompleted);
+    }
+
+    [Fact]
     public void Save_IsConcurrencySafe()
     {
         var store = CreateStore();

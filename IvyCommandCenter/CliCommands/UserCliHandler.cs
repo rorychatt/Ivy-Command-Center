@@ -16,6 +16,8 @@ public static class UserCliHandler
         {
             "--add-user" => HandleAddUser(args, services),
             "--set-password" => HandleSetPassword(args, services),
+            "--list-users" => HandleListUsers(services),
+            "--delete-user" => HandleDeleteUser(args, services),
             _ => false,
         };
     }
@@ -102,6 +104,63 @@ public static class UserCliHandler
             Environment.ExitCode = 0;
         }
         catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine($"Error: {ex.Message}");
+            Environment.ExitCode = 1;
+        }
+
+        return true;
+    }
+
+    private static bool HandleListUsers(IServiceProvider services)
+    {
+        var vault = services.GetRequiredService<IKeyVaultService>();
+        var users = vault.GetUsers();
+
+        Console.WriteLine($"{"Username",-20} {"Roles",-30} {"Active",-6}");
+        Console.WriteLine(new string('-', 56));
+
+        foreach (var user in users)
+        {
+            var roles = string.Join(", ", user.RoleNames);
+            Console.WriteLine($"{user.Username,-20} {roles,-30} {user.IsActive,-6}");
+        }
+
+        Environment.ExitCode = 0;
+        return true;
+    }
+
+    private static bool HandleDeleteUser(string[] args, IServiceProvider services)
+    {
+        if (args.Length < 2)
+        {
+            Console.Error.WriteLine("Usage: --delete-user <username>");
+            Environment.ExitCode = 1;
+            return true;
+        }
+
+        var username = args[1];
+
+        var vault = services.GetRequiredService<IKeyVaultService>();
+        var userService = services.GetRequiredService<IUserService>();
+
+        var user = vault.GetUsers().FirstOrDefault(u =>
+            u.Username.Equals(username, StringComparison.OrdinalIgnoreCase));
+
+        if (user is null)
+        {
+            Console.Error.WriteLine($"Error: User '{username}' not found.");
+            Environment.ExitCode = 1;
+            return true;
+        }
+
+        try
+        {
+            userService.DeleteUser(user.Id);
+            Console.WriteLine($"User '{username}' deleted.");
+            Environment.ExitCode = 0;
+        }
+        catch (InvalidOperationException ex)
         {
             Console.Error.WriteLine($"Error: {ex.Message}");
             Environment.ExitCode = 1;
