@@ -51,6 +51,14 @@ public class EncryptionService : IEncryptionService
         _metadata = LoadOrCreateKeyMetadata();
     }
 
+    internal EncryptionService(byte[] key, string keyPath, string metaPath)
+    {
+        _keyPath = keyPath;
+        _metaPath = metaPath;
+        _key = key;
+        _metadata = LoadOrCreateKeyMetadata();
+    }
+
     public string Encrypt(string plaintext)
     {
         if (string.IsNullOrEmpty(plaintext))

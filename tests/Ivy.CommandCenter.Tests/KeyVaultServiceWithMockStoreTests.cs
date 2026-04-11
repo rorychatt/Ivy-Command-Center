@@ -130,6 +130,41 @@ public class KeyVaultServiceWithMockStoreTests
     }
 
     [Fact]
+    public void SeedDefaults_DoesNotDuplicate_WhenDefaultsAlreadyExist()
+    {
+        var store = new MockVaultStore
+        {
+            Data = new VaultData
+            {
+                Roles =
+                [
+                    new Role
+                    {
+                        Name = "Admin",
+                        Description = "Full access to all resources",
+                        Permissions = [new RolePermission { ResourceId = "*", Actions = AllowedActions.All }],
+                        IsBuiltIn = true
+                    }
+                ],
+                Users =
+                [
+                    new User
+                    {
+                        Username = "admin",
+                        DisplayName = "Administrator",
+                        RoleNames = ["Admin"]
+                    }
+                ]
+            }
+        };
+
+        var svc = CreateService(store);
+
+        Assert.Single(svc.GetRoles());
+        Assert.Single(svc.GetUsers());
+    }
+
+    [Fact]
     public void UpdateScopedKey_ReplacesExistingAndSaves()
     {
         var store = new MockVaultStore();

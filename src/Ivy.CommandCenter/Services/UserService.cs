@@ -6,7 +6,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Ivy.CommandCenter.Services;
 
-public class UserService(IKeyVaultService vault, IConfiguration configuration) : IUserService
+public class UserService(IKeyVaultService vault, IConfiguration configuration, IUserCacheInvalidator cacheInvalidator) : IUserService
 {
     private readonly byte[]? _hashSecret = configuration["BasicAuth:HashSecret"] is { } secret
         ? Convert.FromBase64String(secret)
@@ -80,9 +80,9 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration) :
         return config.EncodeString(hash.Buffer);
     }
 
-    public void AssignRole(string userId, string roleName)
+    public void AssignRole(string userId, string roleName, User? user = null)
     {
-        var user = vault.GetUser(userId)
+        user ??= vault.GetUser(userId)
             ?? throw new ArgumentException($"User '{userId}' not found.");
 
         if (vault.GetRoleByName(roleName) is null)
@@ -95,9 +95,9 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration) :
         }
     }
 
-    public void RemoveRole(string userId, string roleName)
+    public void RemoveRole(string userId, string roleName, User? user = null)
     {
-        var user = vault.GetUser(userId)
+        user ??= vault.GetUser(userId)
             ?? throw new ArgumentException($"User '{userId}' not found.");
 
         if (user.RoleNames.Remove(roleName))
@@ -164,6 +164,8 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration) :
         {
             vault.RevokeScopedKey(key.Id);
         }
+
+        cacheInvalidator.InvalidateUserCache(userId);
     }
 
     public void ReactivateUser(string userId, User? user = null)
@@ -189,5 +191,6 @@ public class UserService(IKeyVaultService vault, IConfiguration configuration) :
         }
 
         vault.DeleteUser(userId);
+        cacheInvalidator.InvalidateUserCache(userId);
     }
 }
