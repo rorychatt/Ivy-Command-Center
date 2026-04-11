@@ -27,6 +27,7 @@ public class UsersApp : ViewBase
 
         var showCreate = UseState(false);
         var editingUserId = UseState<string?>(null);
+        var changingPasswordUserId = UseState<string?>(null);
         var expandedUserId = UseState<string?>(null);
 
         var users = vault.GetUsers();
@@ -70,6 +71,8 @@ public class UsersApp : ViewBase
                                             expandedUserId.Set(isExpanded ? null : user.Id))
                                             .Icon(isExpanded ? Icons.ChevronUp : Icons.ChevronDown)
                                             .Variant(ButtonVariant.Outline),
+                                        new Button("Password", onClick: _ => changingPasswordUserId.Set(user.Id))
+                                            .Icon(Icons.Key).Variant(ButtonVariant.Outline),
                                         new Button("Edit", onClick: _ => editingUserId.Set(user.Id))
                                             .Icon(Icons.Pencil).Variant(ButtonVariant.Outline),
                                         new Button("Delete", onClick: _ =>
@@ -104,6 +107,10 @@ public class UsersApp : ViewBase
 
             editingUserId.Value is not null
                 ? new EditUserDialog(editingUserId, vault, userService, client, refreshToken)
+                : null,
+
+            changingPasswordUserId.Value is not null
+                ? new ChangePasswordDialog(changingPasswordUserId, userService, client, refreshToken)
                 : null
         ).Gap(4).Padding(6);
     }
@@ -138,12 +145,18 @@ public class CreateUserDialog(
     public override object? Build()
     {
         var form = UseState(() => new UserForm());
+        var password = UseState("");
         var selectedRoles = UseState<HashSet<string>>(() => []);
 
         var roles = vault.GetRoles();
 
         return Layout.Vertical(
             form.Value.ToForm(),
+
+            Layout.Vertical(
+                Text.Label("Password (optional)"),
+                password.ToPasswordInput("Enter password")
+            ).Gap(1),
 
             Text.H3("Assign Roles"),
             Layout.Vertical(
@@ -178,7 +191,8 @@ public class CreateUserDialog(
                         form.Value.Username,
                         string.IsNullOrWhiteSpace(form.Value.DisplayName) ? null : form.Value.DisplayName,
                         string.IsNullOrWhiteSpace(form.Value.Email) ? null : form.Value.Email,
-                        selectedRoles.Value.ToList());
+                        selectedRoles.Value.ToList(),
+                        string.IsNullOrWhiteSpace(password.Value) ? null : password.Value);
 
                     client.Toast($"User '{form.Value.Username}' created.", "Users");
                     isOpen.Set(false);
@@ -281,5 +295,58 @@ public class EditUserDialog(
                 refreshToken.Refresh();
             }).Variant(ButtonVariant.Primary).Icon(Icons.Check)
         ).Gap(4).ToDialog(isOpen, "Edit User");
+    }
+}
+
+public class ChangePasswordDialog(
+    IState<string?> changingPasswordUserId,
+    IUserService userService,
+    IClientProvider client,
+    RefreshToken refreshToken) : ViewBase
+{
+    public override object? Build()
+    {
+        var newPassword = UseState("");
+        var confirmPassword = UseState("");
+        var isOpen = UseState(true);
+
+        return Layout.Vertical(
+            Layout.Vertical(
+                Text.Label("New Password"),
+                newPassword.ToPasswordInput("Enter new password")
+            ).Gap(1),
+
+            Layout.Vertical(
+                Text.Label("Confirm Password"),
+                confirmPassword.ToPasswordInput("Confirm new password")
+            ).Gap(1),
+
+            new Button("Change Password", onClick: _ =>
+            {
+                if (string.IsNullOrWhiteSpace(newPassword.Value))
+                {
+                    client.Toast("Password cannot be empty.", "Error");
+                    return;
+                }
+
+                if (newPassword.Value != confirmPassword.Value)
+                {
+                    client.Toast("Passwords do not match.", "Error");
+                    return;
+                }
+
+                try
+                {
+                    userService.SetPassword(changingPasswordUserId.Value!, newPassword.Value);
+                    client.Toast("Password changed successfully.", "Users");
+                    changingPasswordUserId.Set(null);
+                    refreshToken.Refresh();
+                }
+                catch (ArgumentException ex)
+                {
+                    client.Toast(ex.Message, "Error");
+                }
+            }).Variant(ButtonVariant.Primary).Icon(Icons.Key)
+        ).Gap(4).ToDialog(isOpen, "Change Password");
     }
 }
