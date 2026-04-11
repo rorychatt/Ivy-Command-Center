@@ -20,8 +20,8 @@ server.UseAppShell(new AppShellSettings().UseTabs(preventDuplicates: true));
 server.UseWebApplication(app =>
 {
     KeyRotationCheckService.CheckAndRotate(
-        app.Services.GetRequiredService<EncryptionService>(),
-        app.Services.GetRequiredService<KeyVaultService>(),
+        app.Services.GetRequiredService<IEncryptionService>(),
+        app.Services.GetRequiredService<IKeyVaultService>(),
         app.Services.GetRequiredService<KeyRotationPolicy>());
 
     var vault = app.Services.GetRequiredService<KeyVaultService>();
