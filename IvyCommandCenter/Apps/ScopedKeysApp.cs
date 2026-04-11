@@ -28,6 +28,7 @@ public class ScopedKeysApp : ViewBase
 
         var showCreate = UseState(false);
         var copiedTokenId = UseState<string?>(null);
+        var showTokenFor = UseState<string?>(null);
 
         var scopedKeys = vault.GetScopedKeys();
 
@@ -65,7 +66,17 @@ public class ScopedKeysApp : ViewBase
                                     new Callout(status).Variant(statusVariant)
                                 ).AlignContent(Align.Center).Width(Size.Full()),
                                 Layout.Horizontal(
-                                    Text.Monospaced(copiedTokenId.Value == scopedKey.Id ? "Copied!" : scopedKey.Token),
+                                    Text.Monospaced(copiedTokenId.Value == scopedKey.Id
+                                        ? "Copied!"
+                                        : showTokenFor.Value == scopedKey.Id
+                                            ? scopedKey.Token
+                                            : scopedKey.Token.Length > 4
+                                                ? scopedKey.Token[..4] + new string('*', scopedKey.Token.Length - 4)
+                                                : new string('*', scopedKey.Token.Length)),
+                                    new Button(showTokenFor.Value == scopedKey.Id ? "Hide" : "Reveal", onClick: _ =>
+                                        showTokenFor.Set(showTokenFor.Value == scopedKey.Id ? null : scopedKey.Id))
+                                        .Icon(showTokenFor.Value == scopedKey.Id ? Icons.EyeOff : Icons.Eye)
+                                        .Variant(ButtonVariant.Outline),
                                     new Button("Copy", onClick: _ =>
                                     {
                                         client.CopyToClipboard(scopedKey.Token);
