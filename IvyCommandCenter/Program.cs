@@ -31,9 +31,10 @@ server.UseAppShell(new AppShellSettings().UseTabs(preventDuplicates: true));
 server.UseWebApplication(app =>
 {
     // Handle CLI commands before starting the server
-    if (UserCliHandler.TryHandle(args, app.Services))
+    var cliResult = UserCliHandler.TryHandle(args, app.Services);
+    if (cliResult is not null)
     {
-        Environment.Exit(Environment.ExitCode);
+        Environment.Exit(cliResult.Value);
         return;
     }
 
