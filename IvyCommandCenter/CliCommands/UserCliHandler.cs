@@ -97,7 +97,7 @@ public static class UserCliHandler
 
         try
         {
-            userService.SetPassword(user.Id, password);
+            userService.SetPassword(user.Id, password, user);
             Console.WriteLine($"Password updated for user '{username}'");
             Environment.ExitCode = 0;
         }
