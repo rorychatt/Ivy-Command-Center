@@ -2,7 +2,7 @@ namespace IvyCommandCenter.Services;
 
 public static class KeyRotationCheckService
 {
-    public static void CheckAndRotate(EncryptionService encryption, KeyVaultService vault, KeyRotationPolicy policy)
+    public static void CheckAndRotate(IEncryptionService encryption, IKeyVaultService vault, KeyRotationPolicy policy)
     {
         Console.WriteLine("[Info] Running key rotation check...");
 
