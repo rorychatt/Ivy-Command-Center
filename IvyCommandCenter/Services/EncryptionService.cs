@@ -10,7 +10,7 @@ public class EncryptionService
 
     private static readonly string KeyPath = Path.Combine(KeyDir, ".vault-key");
 
-    private readonly byte[] _key;
+    private byte[] _key;
 
     public EncryptionService()
     {
@@ -61,6 +61,57 @@ public class EncryptionService
         aes.Decrypt(nonce, ciphertext, tag, plaintext);
 
         return System.Text.Encoding.UTF8.GetString(plaintext);
+    }
+
+    public byte[] RotateKey()
+    {
+        var oldKey = _key;
+        var newKey = RandomNumberGenerator.GetBytes(32);
+
+        // Back up old key
+        if (File.Exists(KeyPath))
+        {
+            var backupPath = KeyPath + ".bak";
+            File.Copy(KeyPath, backupPath, overwrite: true);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(backupPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+        }
+
+        // Write new key to disk
+        Directory.CreateDirectory(KeyDir);
+        File.WriteAllText(KeyPath, Convert.ToBase64String(newKey));
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(KeyPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        _key = newKey;
+        return oldKey;
+    }
+
+    public string ReEncrypt(string encryptedValue, byte[] oldKey)
+    {
+        if (string.IsNullOrEmpty(encryptedValue))
+            return "";
+
+        var parts = encryptedValue.Split(':');
+        if (parts.Length != 3)
+            throw new FormatException("Invalid encrypted value format. Expected nonce:ciphertext:tag.");
+
+        var nonce = Convert.FromBase64String(parts[0]);
+        var ciphertext = Convert.FromBase64String(parts[1]);
+        var tag = Convert.FromBase64String(parts[2]);
+
+        var plaintext = new byte[ciphertext.Length];
+        using (var aes = new AesGcm(oldKey, 16))
+        {
+            aes.Decrypt(nonce, ciphertext, tag, plaintext);
+        }
+
+        var plaintextString = System.Text.Encoding.UTF8.GetString(plaintext);
+        return Encrypt(plaintextString);
     }
 
     private static byte[] LoadOrCreateKey()
