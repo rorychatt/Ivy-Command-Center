@@ -28,8 +28,10 @@ public class ScopedKeyUserIntegrationTests : IDisposable
                 ["BasicAuth:HashSecret"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
-        _userService = new UserService(_vault, config);
+        var cacheInvalidator = new DeferredCacheInvalidator();
+        _userService = new UserService(_vault, config, cacheInvalidator);
         _scopedKeyService = new ScopedKeyService(_vault, _userService);
+        cacheInvalidator.Target = _scopedKeyService;
 
         // Create a master key and resource for testing
         var masterKey = new MasterKey { Name = "TestKey", Provider = "Test", Value = "test-value" };
@@ -384,4 +386,53 @@ public class ScopedKeyUserIntegrationTests : IDisposable
         // Should be immediately accessible (cache was invalidated by CreateScopedKey)
         Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
     }
+
+    [Fact]
+    public void DeactivateUser_InvalidatesScopedKeyUserCache()
+    {
+        var user = _userService.CreateUser("deactivate-cache-user", "Deactivate", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Deactivate Cache Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache — user is active
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Deactivate user via UserService — should invalidate cache automatically
+        _userService.DeactivateUser(user.Id);
+
+        // ValidateAccess should immediately reflect deactivation (no stale cache hit)
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+
+    [Fact]
+    public void DeleteUser_InvalidatesScopedKeyUserCache()
+    {
+        var user = _userService.CreateUser("delete-cache-user", "Delete", null, ["Admin"]);
+        var resourceId = GetTestResourceId();
+
+        var key = _scopedKeyService.CreateScopedKey(
+            _masterKeyId, "Delete Cache Key",
+            [new Permission { ResourceId = resourceId, AllowedActions = AllowedActions.Read }],
+            null, user.Id);
+
+        // Populate cache — user is active
+        Assert.True(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+
+        // Delete user via UserService — should invalidate cache automatically
+        _userService.DeleteUser(user.Id);
+
+        // ValidateAccess should immediately reflect deletion (no stale cache hit)
+        Assert.False(_scopedKeyService.ValidateAccess(key.Token, resourceId, AllowedActions.Read));
+    }
+}
+
+internal class DeferredCacheInvalidator : IUserCacheInvalidator
+{
+    public IUserCacheInvalidator? Target { get; set; }
+
+    public void InvalidateUserCache(string? userId = null) => Target?.InvalidateUserCache(userId);
 }

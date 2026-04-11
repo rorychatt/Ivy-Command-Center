@@ -13,6 +13,7 @@ server.Services.AddSingleton<IVaultStore, JsonFileVaultStore>();
 server.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
 server.Services.AddSingleton<IUserService, UserService>();
 server.Services.AddSingleton<ScopedKeyService>();
+server.Services.AddSingleton<IUserCacheInvalidator>(sp => sp.GetRequiredService<ScopedKeyService>());
 server.Services.AddSingleton(new KeyRotationPolicy { MaxAgeDays = 0, AutoRotate = false });
 server.Services.AddSingleton<KeyRotationCheckService>();
 server.UseAuth<CommandCenterAuthProvider>();
