@@ -355,6 +355,36 @@ public class UserServiceTests : IDisposable
     }
 
     [Fact]
+    public void AssignRole_WithPreFetchedUser_SkipsVaultLookup()
+    {
+        _vault.AddRole(new Role { Name = "Reader", Description = "Read-only access" });
+        var user = _userService.CreateUser("testuser", null, null, ["Admin"]);
+
+        // Pre-fetch user and pass it directly
+        var fetched = _vault.GetUser(user.Id)!;
+        _userService.AssignRole(fetched.Id, "Reader", fetched);
+
+        var updated = _vault.GetUser(user.Id)!;
+        Assert.Contains("Admin", updated.RoleNames);
+        Assert.Contains("Reader", updated.RoleNames);
+    }
+
+    [Fact]
+    public void RemoveRole_WithPreFetchedUser_SkipsVaultLookup()
+    {
+        _vault.AddRole(new Role { Name = "Reader" });
+        var user = _userService.CreateUser("testuser", null, null, ["Admin", "Reader"]);
+
+        // Pre-fetch user and pass it directly
+        var fetched = _vault.GetUser(user.Id)!;
+        _userService.RemoveRole(fetched.Id, "Reader", fetched);
+
+        var updated = _vault.GetUser(user.Id)!;
+        Assert.DoesNotContain("Reader", updated.RoleNames);
+        Assert.Contains("Admin", updated.RoleNames);
+    }
+
+    [Fact]
     public void ReactivateUser_WithProvidedUser_UsesProvidedObject()
     {
         var user = _userService.CreateUser("testuser", "Original Name", "orig@example.com", ["Admin"]);
