@@ -46,4 +46,11 @@ public class TokenMaskingTests
         var result = TokenMasking.Mask("abcdefgh", 6, MaskPosition.Prefix);
         Assert.Equal("abcdef**", result);
     }
+
+    [Fact]
+    public void Mask_VisibleCharsZero_ReturnsFullyMasked()
+    {
+        var result = TokenMasking.Mask("secret-token", 0, MaskPosition.Prefix);
+        Assert.Equal("************", result);
+    }
 }
