@@ -86,6 +86,8 @@ public class JsonFileVaultStore : IVaultStore
         }
     }
 
+    public void RotateEncryptionKey() => _encryption.RotateKey();
+
     private static Dictionary<string, string> ExtractLegacyTokens(string json)
     {
         var result = new Dictionary<string, string>();

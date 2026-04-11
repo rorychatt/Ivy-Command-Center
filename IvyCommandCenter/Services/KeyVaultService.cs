@@ -115,20 +115,7 @@ public class KeyVaultService : IKeyVaultService
 
     public void RotateEncryptionKey()
     {
-        var oldKey = _encryption.RotateKey();
-
-        foreach (var mk in _data.MasterKeys)
-        {
-            if (!string.IsNullOrEmpty(mk.EncryptedValue))
-                mk.EncryptedValue = _encryption.ReEncrypt(mk.EncryptedValue, oldKey);
-        }
-
-        foreach (var sk in _data.ScopedKeys)
-        {
-            if (!string.IsNullOrEmpty(sk.EncryptedToken))
-                sk.EncryptedToken = _encryption.ReEncrypt(sk.EncryptedToken, oldKey);
-        }
-
+        _store.RotateEncryptionKey();
         Save();
     }
 
